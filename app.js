@@ -145,12 +145,23 @@ function startVoting() {
     if (votedIndex === undefined) return;
     const isCorrect = localGameState.imposterIndexes.has(parseInt(votedIndex));
     const imposterNames = [...localGameState.imposterIndexes].map(i => players[i]).join(', ');
-    $('voteResults').classList.remove('hidden');
-    $('voteResults').innerHTML = isCorrect
-      ? '<strong style="color:#22c55e">Correct!</strong><br>The Imposter was ' + imposterNames
-      : '<strong style="color:#ef4444">Wrong!</strong><br>The Imposter was ' + imposterNames;
-    $('finishVote').classList.add('hidden');
-    $('playAgain').classList.remove('hidden');
+
+    if (!isCorrect) {
+      $('winImposterName').textContent = imposterNames;
+      $('winReveal').classList.remove('hidden');
+      setTimeout(() => {
+        $('winReveal').classList.add('hidden');
+        $('voteResults').classList.remove('hidden');
+        $('voteResults').innerHTML = '<strong style="color:#ef4444">Wrong!</strong><br>The Imposter was ' + imposterNames;
+        $('finishVote').classList.add('hidden');
+        $('playAgain').classList.remove('hidden');
+      }, 3200);
+    } else {
+      $('voteResults').classList.remove('hidden');
+      $('voteResults').innerHTML = '<strong style="color:#22c55e">Correct!</strong><br>The Imposter was ' + imposterNames;
+      $('finishVote').classList.add('hidden');
+      $('playAgain').classList.remove('hidden');
+    }
   };
   $('playAgain').onclick = () => location.reload();
 }
@@ -308,13 +319,11 @@ if (params.get('room')) {
   $('onlineName').focus();
 }
 
-// Intro animation
 setTimeout(() => {
   $('intro').style.display = 'none';
   $('app').classList.remove('hidden');
 }, 2800);
 
-// Add to Home Screen
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
