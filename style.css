@@ -41,3 +41,11 @@ input, select, textarea { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; bor
 @keyframes glow { from { text-shadow: 0 0 10px rgba(56, 189, 248, 0.5); } to { text-shadow: 0 0 30px rgba(56, 189, 248, 0.9), 0 0 60px rgba(56, 189, 248, 0.5); } }
 @keyframes fadeOut { to { opacity: 0; visibility: hidden; } }
 .install-btn { width: 100%; margin-top: 1.5rem; padding: 0.9rem; background: transparent; border: 1px dashed rgba(56, 189, 248, 0.5); color: #7dd3fc; border-radius: 12px; font-weight: 600; }
+.win-reveal { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #1a0a0a 0%, #0a0202 100%); display: flex; align-items: center; justify-content: center; z-index: 50; animation: winFadeIn 0.6s ease forwards; }
+.win-content { text-align: center; }
+.win-title { font-size: 2.2rem; font-weight: 800; letter-spacing: 3px; color: #ef4444; text-shadow: 0 0 20px rgba(239, 68, 68, 0.8), 0 0 40px rgba(239, 68, 68, 0.5); animation: winPulse 1.2s ease-in-out infinite; }
+.win-name { font-size: 3rem; font-weight: 900; margin: 1rem 0; background: linear-gradient(90deg, #f87171, #ef4444, #f87171); -webkit-background-clip: text; background-clip: text; color: transparent; animation: winNameIn 1s ease 0.4s both; }
+.win-sub { opacity: 0.8; font-size: 1.1rem; animation: winNameIn 1s ease 0.8s both; }
+@keyframes winFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes winPulse { 0%, 100% { transform: scale(1); text-shadow: 0 0 20px rgba(239, 68, 68, 0.8); } 50% { transform: scale(1.05); text-shadow: 0 0 30px rgba(239, 68, 68, 1), 0 0 60px rgba(239, 68, 68, 0.6); } }
+@keyframes winNameIn { from { opacity: 0; transform: translateY(20px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
