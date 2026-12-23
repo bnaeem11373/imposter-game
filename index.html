@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d2137">
   <title>Imposter</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
@@ -19,23 +19,29 @@
             <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
           </filter>
         </defs>
-        <!-- Hood -->
-        <path d="M100 20
-                 C 55 20, 35 55, 30 95
-                 L 25 175
-                 C 25 195, 45 210, 65 210
-                 L 135 210
-                 C 155 210, 175 195, 175 175
-                 L 170 95
-                 C 165 55, 145 20, 100 20 Z" fill="#fff" filter="url(#glow)"/>
-        <!-- Face hole -->
-        <ellipse cx="100" cy="85" rx="28" ry="32" fill="#020a14"/>
+        <!-- Main hood body -->
+        <path d="M100 18
+                 C 50 18, 28 60, 25 100
+                 L 20 175
+                 C 20 198, 42 215, 70 215
+                 L 130 215
+                 C 158 215, 180 198, 180 175
+                 L 175 100
+                 C 172 60, 150 18, 100 18 Z" fill="#fff" filter="url(#glow)"/>
+        <!-- Hood-shaped face opening (taller, pointed top) -->
+        <path d="M100 48
+                 C 75 48, 62 70, 62 95
+                 L 65 125
+                 C 65 140, 80 150, 100 150
+                 C 120 150, 135 140, 135 125
+                 L 138 95
+                 C 138 70, 125 48, 100 48 Z" fill="#020a14"/>
         <!-- Shoulders -->
-        <path d="M 40 160
-                 Q 50 145, 100 145
-                 Q 150 145, 160 160
-                 L 155 200
-                 Q 100 215, 45 200 Z" fill="#fff"/>
+        <path d="M 35 155
+                 Q 50 140, 100 140
+                 Q 150 140, 165 155
+                 L 160 200
+                 Q 100 218, 40 200 Z" fill="#fff"/>
       </svg>
       <h1 class="intro-title">IMPOSTER</h1>
       <p class="intro-sub">Find the Imposter</p>
@@ -143,6 +149,6 @@
     </section>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
