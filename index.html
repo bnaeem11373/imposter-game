@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1a1a2e">
+  <meta name="theme-color" content="#0d2137">
   <title>Imposter</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
@@ -55,6 +55,14 @@
       <button id="revealBtn" class="big-btn">Hold to reveal</button>
       <div id="secretCard" class="secret-card hidden"></div>
       <button id="nextPlayer" class="big-btn hidden">Next player</button>
+    </section>
+    <section id="voteSection" class="hidden">
+      <h2>Vote</h2>
+      <p>Who is the Imposter?</p>
+      <div id="voteList" class="vote-list"></div>
+      <button id="finishVote" class="big-btn hidden">See Results</button>
+      <div id="voteResults" class="secret-card hidden"></div>
+      <button id="playAgain" class="big-btn hidden">Play Again</button>
     </section>
     <section id="onlineRoom" class="hidden">
       <div class="room-header">

@@ -106,8 +106,8 @@ $('revealBtn').onclick = () => {
   const isImposter = localGameState.imposterIndexes.has(currentRevealIndex);
   $('secretCard').classList.remove('hidden');
   $('secretCard').innerHTML = isImposter
-    ? '<strong style="color:#e74c3c">YOU ARE THE IMPOSTER</strong><br>Blend in!'
-    : '<strong style="color:#2ecc71">The word is</strong><br><em>' + localGameState.word + '</em>';
+    ? '<strong style="color:#ef4444">YOU ARE THE IMPOSTER</strong><br>Blend in!'
+    : '<strong style="color:#22c55e">The word is</strong><br><em>' + localGameState.word + '</em>';
   $('revealBtn').classList.add('hidden');
   $('nextPlayer').classList.remove('hidden');
 };
@@ -115,12 +115,42 @@ $('revealBtn').onclick = () => {
 $('nextPlayer').onclick = () => {
   currentRevealIndex++;
   if (currentRevealIndex >= players.length) {
-    alert('All players have seen their roles! Discuss and vote.');
-    location.reload();
+    startVoting();
   } else {
     showPassScreen();
   }
 };
+
+function startVoting() {
+  $('passPhone').classList.add('hidden');
+  $('voteSection').classList.remove('hidden');
+  const voteList = $('voteList');
+  voteList.innerHTML = players.map((p, i) => '<button class="vote-btn" data-index="' + i + '">' + p + '</button>').join('');
+  let votes = {};
+  voteList.querySelectorAll('.vote-btn').forEach(btn => {
+    btn.onclick = () => {
+      voteList.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const idx = parseInt(btn.dataset.index);
+      votes = {};
+      votes[idx] = 1;
+      $('finishVote').classList.remove('hidden');
+    };
+  });
+  $('finishVote').onclick = () => {
+    const votedIndex = Object.keys(votes)[0];
+    if (votedIndex === undefined) return;
+    const isCorrect = localGameState.imposterIndexes.has(parseInt(votedIndex));
+    const imposterNames = [...localGameState.imposterIndexes].map(i => players[i]).join(', ');
+    $('voteResults').classList.remove('hidden');
+    $('voteResults').innerHTML = isCorrect
+      ? '<strong style="color:#22c55e">Correct!</strong><br>The Imposter was ' + imposterNames
+      : '<strong style="color:#ef4444">Wrong!</strong><br>The Imposter was ' + imposterNames;
+    $('finishVote').classList.add('hidden');
+    $('playAgain').classList.remove('hidden');
+  };
+  $('playAgain').onclick = () => location.reload();
+}
 
 $('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
@@ -247,8 +277,8 @@ $('startOnline').onclick = () => {
 function showRole(role, word) {
   $('roleDisplay').classList.remove('hidden');
   $('roleDisplay').innerHTML = role === 'IMPOSTER'
-    ? '<strong style="color:#e74c3c">YOU ARE THE IMPOSTER</strong><br>Blend in!'
-    : '<strong style="color:#2ecc71">You are Crew</strong><br>The word is: <em>' + word + '</em>';
+    ? '<strong style="color:#ef4444">YOU ARE THE IMPOSTER</strong><br>Blend in!'
+    : '<strong style="color:#22c55e">You are Crew</strong><br>The word is: <em>' + word + '</em>';
 }
 
 const params = new URLSearchParams(location.search);
