@@ -119,6 +119,7 @@ function showPassScreen() {
   $('passTo').innerHTML = 'Pass to <strong>' + player + '</strong>';
   $('secretCard').classList.add('hidden');
   $('nextPlayer').classList.add('hidden');
+  $('startDiscussionBtn').classList.add('hidden');
   $('revealBtn').classList.remove('hidden');
 }
 
@@ -136,8 +137,18 @@ $('revealBtn').onclick = () => {
 
 $('nextPlayer').onclick = () => {
   currentRevealIndex++;
-  if (currentRevealIndex >= players.length) startDiscussion();
-  else showPassScreen();
+  if (currentRevealIndex >= players.length) {
+    $('passTo').innerHTML = 'Everyone has seen their role';
+    $('secretCard').classList.add('hidden');
+    $('nextPlayer').classList.add('hidden');
+    $('startDiscussionBtn').classList.remove('hidden');
+  } else {
+    showPassScreen();
+  }
+};
+
+$('startDiscussionBtn').onclick = () => {
+  startDiscussion();
 };
 
 function startDiscussion() {
