@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1a1a2e">
+  <title>Imposter - Remote Party Game</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>🕵️ Imposter</h1>
+      <p>Play remotely with video & audio</p>
+    </header>
+
+    <section id="lobby">
+      <div class="card">
+        <h2>Create or Join</h2>
+        <input type="text" id="playerName" placeholder="Your name" maxlength="20">
+        <button id="createBtn">Create Room</button>
+        <div class="or">or</div>
+        <input type="text" id="roomCode" placeholder="Room code" maxlength="8">
+        <button id="joinBtn">Join Room</button>
+      </div>
+    </section>
+
+    <section id="room" class="hidden">
+      <div class="room-header">
+        <span>Room: <strong id="displayRoom"></strong></span>
+        <button id="copyCode">Copy</button>
+        <button id="startGame" class="hidden">Start Game</button>
+      </div>
+      <div id="videos" class="videos"></div>
+      <div id="roleDisplay" class="role hidden"></div>
+      <div id="controls">
+        <button id="muteBtn">Mute</button>
+        <button id="camBtn">Camera Off</button>
+        <button id="leaveBtn">Leave</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
