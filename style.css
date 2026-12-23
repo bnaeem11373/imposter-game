@@ -41,7 +41,11 @@ input, select, textarea { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; bor
 .hint { text-align: center; opacity: 0.7; margin-top: 0.6rem; font-size: 0.85rem; }
 #intro { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #0c2340 0%, #020a14 100%); display: flex; align-items: center; justify-content: center; z-index: 100; animation: fadeOut 0.5s ease 2.4s forwards; }
 .intro-content { text-align: center; }
-.intro-logo { width: 180px; height: 180px; border-radius: 40px; object-fit: cover; animation: pulse 1.5s ease-in-out infinite; box-shadow: 0 0 40px rgba(56, 189, 248, 0.5); margin-bottom: 1rem; }
+.intro-logo-css { position: relative; width: 160px; height: 160px; margin: 0 auto 1rem; animation: pulse 1.5s ease-in-out infinite; }
+.hood { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); width: 70px; height: 100px; background: #fff; border-radius: 40px 40px 20px 20px; box-shadow: 0 0 20px rgba(255,255,255,0.3); }
+.hood::before { content: ''; position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; background: #020a14; border-radius: 50%; }
+.ring { position: absolute; inset: 0; border-radius: 50%; border: 8px solid transparent; background: conic-gradient(from 0deg, transparent 0%, #38bdf8 20%, #7dd3fc 40%, transparent 60%, #0ea5e9 80%, transparent 100%); mask: radial-gradient(circle, transparent 55%, black 56%); -webkit-mask: radial-gradient(circle, transparent 55%, black 56%); animation: spin 8s linear infinite; filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.6)); }
+@keyframes spin { to { transform: rotate(360deg); } }
 .intro-title { font-size: 2.8rem; letter-spacing: 3px; margin: 0.4rem 0; background: linear-gradient(90deg, #38bdf8, #7dd3fc, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .intro-sub { opacity: 0.7; letter-spacing: 1px; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
