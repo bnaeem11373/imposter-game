@@ -41,7 +41,7 @@ input, select, textarea { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; bor
 .hint { text-align: center; opacity: 0.7; margin-top: 0.6rem; font-size: 0.85rem; }
 #intro { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #0c2340 0%, #020a14 100%); display: flex; align-items: center; justify-content: center; z-index: 100; animation: fadeOut 0.5s ease 2.4s forwards; }
 .intro-content { text-align: center; }
-.intro-logo { width: 180px; height: 180px; object-fit: contain; animation: pulse 1.5s ease-in-out infinite; filter: drop-shadow(0 0 20px rgba(56, 189, 248, 0.6)); margin-bottom: 0.3rem; }
+.intro-logo { width: 180px; height: 200px; animation: pulse 1.5s ease-in-out infinite; filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.5)); margin-bottom: 0.3rem; }
 .intro-title { font-size: 2.8rem; letter-spacing: 3px; margin: 0.4rem 0; background: linear-gradient(90deg, #38bdf8, #7dd3fc, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .intro-sub { opacity: 0.7; letter-spacing: 1px; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }

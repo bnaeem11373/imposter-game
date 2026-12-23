@@ -6,16 +6,20 @@
   <meta name="theme-color" content="#0d2137">
   <title>Imposter</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
   <div id="intro">
     <div class="intro-content">
-      <div class="intro-logo-css">
-        <div class="hood"></div>
-        <div class="ring"></div>
-      </div>
+      <svg class="intro-logo" viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <path d="M100 15 C60 15 40 50 35 90 L30 180 C30 195 45 205 60 205 L140 205 C155 205 170 195 170 180 L165 90 C160 50 140 15 100 15 Z" fill="#fff" filter="url(#glow)"/>
+        <ellipse cx="100" cy="75" rx="22" ry="24" fill="#020a14"/>
+        <path d="M55 140 C55 140 70 130 100 130 C130 130 145 140 145 140 L140 190 C140 190 120 200 100 200 C80 200 60 190 60 190 Z" fill="#fff"/>
+      </svg>
       <h1 class="intro-title">IMPOSTER</h1>
       <p class="intro-sub">Find the Imposter</p>
     </div>
@@ -122,6 +126,6 @@
     </section>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
