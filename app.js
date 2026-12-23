@@ -455,16 +455,14 @@ let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  $('installBtn').classList.remove('hidden');
 });
 $('installBtn').onclick = async () => {
   if (deferredPrompt) {
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
     deferredPrompt = null;
-    $('installBtn').classList.add('hidden');
   } else {
-    alert('On iPhone: Tap Share → Add to Home Screen');
+    alert('To add to Home Screen:\n\n• iPhone: Tap the Share button (square with arrow) → “Add to Home Screen”\n• Android: Tap the menu (⋮) → “Add to Home screen” or “Install app”');
   }
 };
 
