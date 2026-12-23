@@ -197,11 +197,27 @@ function setupPeer(id) {
 async function getMedia() {
   try {
     localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    localStream.getVideoTracks().forEach(t => t.enabled = false);
+    localStream.getAudioTracks().forEach(t => t.enabled = false);
     addVideo(localStream, 'You', true);
   } catch (e) {
-    alert('Camera/mic needed for online mode');
+    console.warn('Media not available yet');
   }
 }
+
+let micOn = false, camOn = false;
+$('micBtn').onclick = () => {
+  if (!localStream) return getMedia().then(() => $('micBtn').click());
+  micOn = !micOn;
+  localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+  $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off';
+};
+$('camBtn').onclick = () => {
+  if (!localStream) return getMedia().then(() => $('camBtn').click());
+  camOn = !camOn;
+  localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+  $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off';
+};
 
 function addVideo(stream, label, muted) {
   const wrap = document.createElement('div');
@@ -291,6 +307,30 @@ if (params.get('room')) {
   $('joinCode').value = params.get('room');
   $('onlineName').focus();
 }
+
+// Intro animation
+setTimeout(() => {
+  $('intro').style.display = 'none';
+  $('app').classList.remove('hidden');
+}, 2800);
+
+// Add to Home Screen
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $('installBtn').classList.remove('hidden');
+});
+$('installBtn').onclick = async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $('installBtn').classList.add('hidden');
+  } else {
+    alert('On iPhone: Tap the Share button → Add to Home Screen');
+  }
+};
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js');
