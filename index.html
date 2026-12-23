@@ -21,6 +21,7 @@
     <section id="home">
       <header>
         <h1>🕵️ Imposter</h1>
+        <button id="themeBtn" class="theme-btn">🌙 Darker</button>
       </header>
       <div class="mode-tabs">
         <button id="tabLocal" class="active">One phone</button>
@@ -32,23 +33,39 @@
         </div>
         <div id="playerList" class="player-list"></div>
         <div class="add-player">
-          <input type="text" id="newPlayer" placeholder="Add player" maxlength="20" style="font-size:16px;">
+          <input type="text" id="newPlayer" placeholder="Add player" maxlength="20">
           <button id="addPlayerBtn">+</button>
         </div>
         <div class="settings-row">
+          <button id="impostersBtn" class="setting-card">1<br><small>Imposter</small></button>
           <button id="categoriesBtn" class="setting-card">Categories<br><small>Select</small></button>
+          <button id="timerBtn" class="setting-card">2:00<br><small>Discuss</small></button>
         </div>
         <button id="startLocal" class="big-btn">Start game</button>
       </div>
       <div id="onlineMode" class="hidden">
-        <input type="text" id="onlineName" placeholder="Your name" maxlength="20" style="font-size:16px;">
-        <button id="createOnline">Create Room</button>
+        <input type="text" id="onlineName" placeholder="Your name" maxlength="20">
+        <button id="createOnline" class="big-btn">Create Room</button>
         <div class="or">or</div>
-        <input type="text" id="joinCode" placeholder="Room code or link" style="font-size:16px;">
-        <button id="joinOnline">Join Room</button>
-        <p class="hint">Share the link after creating a room</p>
+        <input type="text" id="joinCode" placeholder="Room code or link">
+        <button id="joinOnline" class="big-btn">Join Room</button>
       </div>
-      <button id="installBtn" class="install-btn hidden">📲 Add to Home Screen</button>
+      <div class="home-actions">
+        <button id="rulesBtn" class="ghost-btn">How to Play</button>
+        <button id="installBtn" class="ghost-btn hidden">Add to Home Screen</button>
+      </div>
+    </section>
+    <section id="rulesModal" class="modal hidden">
+      <div class="modal-content">
+        <h2>How to Play</h2>
+        <div class="rules-text">
+          <p><strong>One Phone:</strong> Pass the phone around. Each player sees the secret word (or that they're the Imposter).</p>
+          <p><strong>Online:</strong> Join a room with a link. Camera & mic start off. Discuss, then vote.</p>
+          <p><strong>Goal:</strong> Crew find the Imposter. Imposter blend in and avoid detection.</p>
+          <p>Hint is shown to the Imposter. Vote carefully!</p>
+        </div>
+        <button id="closeRules" class="big-btn">Got it</button>
+      </div>
     </section>
     <section id="categoriesModal" class="modal hidden">
       <div class="modal-content">
@@ -64,9 +81,15 @@
       <div id="secretCard" class="secret-card hidden"></div>
       <button id="nextPlayer" class="big-btn hidden">Next player</button>
     </section>
+    <section id="discussion" class="hidden">
+      <h2>Discussion</h2>
+      <div id="timerDisplay" class="timer">2:00</div>
+      <p>Discuss who might be the Imposter</p>
+      <button id="skipTimer" class="big-btn">Skip to Vote</button>
+    </section>
     <section id="voteSection" class="hidden">
       <h2>Vote</h2>
-      <p>Who is the Imposter?</p>
+      <p id="voteStatus">Who is the Imposter?</p>
       <div id="voteList" class="vote-list"></div>
       <button id="finishVote" class="big-btn hidden">See Results</button>
       <div id="voteResults" class="secret-card hidden"></div>
