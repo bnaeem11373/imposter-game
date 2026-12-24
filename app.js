@@ -151,28 +151,31 @@ function updateMyCam() {
   else hideSlotStream(peer.id);
 }
 
-async function enableMedia() {
+function stopMedia() {
+  if (localStream) {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+  }
+  hideSlotStream(peer.id);
+}
+async function startMedia() {
   if (localStream) return;
   try {
-    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    localStream.getVideoTracks().forEach(t => t.enabled = camOn);
-    localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+    localStream = await navigator.mediaDevices.getUserMedia({ video: camOn, audio: micOn });
     updateMyCam();
   } catch (e) { alert('Camera/mic access denied'); }
 }
 $('micBtn').onclick = async () => {
-  if (!localStream) await enableMedia();
-  if (!localStream) return;
   micOn = !micOn;
-  localStream.getAudioTracks().forEach(t => t.enabled = micOn);
   $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off';
+  if (micOn || camOn) await startMedia();
+  else stopMedia();
 };
 $('camBtn').onclick = async () => {
-  if (!localStream) await enableMedia();
-  if (!localStream) return;
   camOn = !camOn;
-  localStream.getVideoTracks().forEach(t => t.enabled = camOn);
   $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off';
+  if (camOn || micOn) await startMedia();
+  else stopMedia();
   updateMyCam();
 };
 
@@ -264,7 +267,7 @@ $('copyLink').onclick = () => {
   navigator.clipboard.writeText(roomCode);
   alert('Copied: ' + roomCode);
 };
-$('leaveBtn').onclick = () => location.reload();
+$('leaveBtn').onclick = () => { stopMedia(); location.reload(); };
 $('startGameBtn').onclick = () => {
   if (!isHost || onlinePlayers.length < 2) return;
   const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
