@@ -9,7 +9,7 @@ const CATEGORIES = {
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let localStream = null, peer = null, roomCode = '', isHost = false, onlinePlayers = [], myName = '', myColor = COLORS[0], peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
+let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', myColor = COLORS[0], peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -108,7 +108,7 @@ function addVideo(stream, label, muted) {
   v.srcObject = stream; v.autoplay = true; v.playsInline = true; v.muted = muted;
   v.style.display = camOn ? 'block' : 'none';
   const alienDiv = document.createElement('div');
-  alienDiv.innerHTML = makeAlien((label || 'X').charCodeAt(0));
+  alienDiv.innerHTML = makeAlien((label || 'X').charCodeAt(0) + (label || '').length);
   alienDiv.style.display = camOn ? 'none' : 'block';
   const tag = document.createElement('div');
   tag.className = 'name-tag'; tag.textContent = label;
@@ -135,7 +135,11 @@ $('camBtn').onclick = () => { if (!localStream) return getMedia().then(() => $('
 
 function handleConn(conn) {
   conn.on('data', d => {
-    if (d.type === 'join' && isHost) { peers[d.peerId] = { name: d.name, conn }; onlinePlayers.push({ id: d.peerId, name: d.name }); if (localStream) peer.call(d.peerId, localStream); }
+    if (d.type === 'join' && isHost) {
+      peers[d.peerId] = { name: d.name, conn };
+      onlinePlayers.push({ id: d.peerId, name: d.name });
+      if (localStream) peer.call(d.peerId, localStream);
+    }
     if (d.type === 'role') showRole(d.role, d.word, d.category);
   });
 }
@@ -144,20 +148,54 @@ function handleCall(call) { call.answer(localStream); call.on('stream', s => add
 $('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
   peer = new Peer();
-  peer.on('open', id => { roomCode = id.slice(0,6).toUpperCase(); isHost = true; onlinePlayers = [{ id, name: myName }]; showOnline(); peer.on('connection', handleConn); peer.on('call', handleCall); });
+  peer.on('open', id => {
+    fullPeerId = id;
+    roomCode = id.slice(0, 6).toUpperCase();
+    isHost = true;
+    onlinePlayers = [{ id, name: myName }];
+    showOnline();
+    peer.on('connection', handleConn);
+    peer.on('call', handleCall);
+  });
 };
 $('joinOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Player';
-  const code = $('joinCode').value.trim().toUpperCase();
-  if (!code) return alert('Enter code');
+  let code = $('joinCode').value.trim();
+  if (!code) return alert('Enter room code');
+  // If short code, we can't resolve it - user must use full ID or link
+  // For now, assume they paste the full peer ID or we extract from link
+  if (code.includes('?room=')) code = code.split('?room=')[1];
   peer = new Peer();
-  peer.on('open', id => { const c = peer.connect(code); c.on('open', () => { c.send({ type: 'join', peerId: id, name: myName }); peers[code] = { conn: c }; showOnline(); }); peer.on('call', handleCall); });
+  peer.on('open', id => {
+    const conn = peer.connect(code);
+    conn.on('open', () => {
+      conn.send({ type: 'join', peerId: id, name: myName });
+      peers[code] = { conn };
+      fullPeerId = code;
+      roomCode = code.slice(0, 6).toUpperCase();
+      showOnline();
+    });
+    conn.on('error', () => alert('Could not join. Make sure the host is still in the room and you have the correct code.'));
+    peer.on('call', handleCall);
+  });
 };
-function showOnline() { $('home').classList.add('hidden'); $('onlineRoom').classList.remove('hidden'); $('displayRoom').textContent = roomCode || 'Joined'; $('roleDisplay').textContent = 'Waiting for game to start...'; getMedia(); }
-$('copyLink').onclick = () => { navigator.clipboard.writeText(location.origin + location.pathname + '?room=' + roomCode); alert('Copied!'); };
+function showOnline() {
+  $('home').classList.add('hidden');
+  $('onlineRoom').classList.remove('hidden');
+  $('displayRoom').textContent = roomCode;
+  $('roleDisplay').textContent = 'Waiting for game to start...';
+  getMedia();
+}
+$('copyLink').onclick = () => {
+  // Copy just the short code for display, but also provide full ID in the link
+  const shortCode = roomCode;
+  navigator.clipboard.writeText(shortCode);
+  alert('Code copied: ' + shortCode + '\n\nShare this link for easy join:\n' + location.origin + location.pathname + '?room=' + fullPeerId);
+};
 $('leaveBtn').onclick = () => location.reload();
 function showRole(role, word, cat) {
   $('roleDisplay').innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
 }
-const p = new URLSearchParams(location.search); if (p.get('room')) { $('tabOnline').click(); $('joinCode').value = p.get('room'); }
+const params = new URLSearchParams(location.search);
+if (params.get('room')) { $('tabOnline').click(); $('joinCode').value = params.get('room'); }
 init();
