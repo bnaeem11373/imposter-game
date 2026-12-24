@@ -9,7 +9,7 @@ const CATEGORIES = {
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let localStream = null, peer = null, roomCode = '', isHost = false, onlinePlayers = [], myName = '', peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
+let localStream = null, peer = null, roomCode = '', isHost = false, onlinePlayers = [], myName = '', nameMap = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -109,6 +109,7 @@ function makeAlien(seed) {
 
 function addSlot(id, name) {
   if (document.getElementById('slot-' + id)) return;
+  nameMap[id] = name;
   const wrap = document.createElement('div');
   wrap.className = 'video-wrap';
   wrap.id = 'slot-' + id;
@@ -124,28 +125,30 @@ function addSlot(id, name) {
   wrap.append(alien, v, tag);
   wrap._alien = alien;
   wrap._video = v;
+  wrap._tag = tag;
   $('videos').appendChild(wrap);
+}
+function updateSlotName(id, name) {
+  nameMap[id] = name;
+  const slot = document.getElementById('slot-' + id);
+  if (slot && slot._tag) slot._tag.textContent = name;
 }
 function setSlotStream(id, stream) {
   const slot = document.getElementById('slot-' + id);
   if (!slot || !stream) return;
   slot._video.srcObject = stream;
-  if (camOn || id !== peer.id) {
-    slot._video.style.display = 'block';
-    slot._alien.style.display = 'none';
-  }
+  slot._video.style.display = 'block';
+  slot._alien.style.display = 'none';
+}
+function hideSlotStream(id) {
+  const slot = document.getElementById('slot-' + id);
+  if (!slot) return;
+  slot._video.style.display = 'none';
+  slot._alien.style.display = 'flex';
 }
 function updateMyCam() {
-  const slot = document.getElementById('slot-' + peer.id);
-  if (!slot) return;
-  if (camOn && localStream) {
-    slot._video.srcObject = localStream;
-    slot._video.style.display = 'block';
-    slot._alien.style.display = 'none';
-  } else {
-    slot._video.style.display = 'none';
-    slot._alien.style.display = 'flex';
-  }
+  if (camOn && localStream) setSlotStream(peer.id, localStream);
+  else hideSlotStream(peer.id);
 }
 
 async function enableMedia() {
@@ -154,7 +157,6 @@ async function enableMedia() {
     localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     localStream.getVideoTracks().forEach(t => t.enabled = camOn);
     localStream.getAudioTracks().forEach(t => t.enabled = micOn);
-    setSlotStream(peer.id, localStream);
     updateMyCam();
   } catch (e) { alert('Camera/mic access denied'); }
 }
@@ -174,16 +176,23 @@ $('camBtn').onclick = async () => {
   updateMyCam();
 };
 
+let conns = {};
 function handleConn(conn) {
+  conns[conn.peer] = conn;
   conn.on('data', d => {
-    if (d.type === 'join' && isHost) {
-      const pid = d.peerId;
-      const pname = d.name || 'Player';
-      peers[pid] = { name: pname, conn };
-      if (!onlinePlayers.find(p => p.id === pid)) onlinePlayers.push({ id: pid, name: pname });
-      addSlot(pid, pname);
-      if (localStream) peer.call(pid, localStream);
+    if (d.type === 'hello') {
+      nameMap[conn.peer] = d.name;
+      if (!document.getElementById('slot-' + conn.peer)) addSlot(conn.peer, d.name);
+      else updateSlotName(conn.peer, d.name);
+      if (!onlinePlayers.find(p => p.id === conn.peer)) onlinePlayers.push({ id: conn.peer, name: d.name });
+      conn.send({ type: 'welcome', name: myName, hostId: peer.id });
+      if (localStream && camOn) peer.call(conn.peer, localStream);
       updateStartBtn();
+    }
+    if (d.type === 'welcome') {
+      nameMap[conn.peer] = d.name;
+      if (!document.getElementById('slot-' + conn.peer)) addSlot(conn.peer, d.name);
+      else updateSlotName(conn.peer, d.name);
     }
     if (d.type === 'role') showRole(d.role, d.word, d.category);
   });
@@ -191,8 +200,8 @@ function handleConn(conn) {
 function handleCall(call) {
   call.answer(localStream);
   call.on('stream', s => {
-    const pname = peers[call.peer]?.name || 'Player';
-    if (!document.getElementById('slot-' + call.peer)) addSlot(call.peer, pname);
+    const n = nameMap[call.peer] || 'Player';
+    if (!document.getElementById('slot-' + call.peer)) addSlot(call.peer, n);
     setSlotStream(call.peer, s);
   });
 }
@@ -208,6 +217,7 @@ $('createOnline').onclick = () => {
   peer = new Peer(roomCode);
   peer.on('open', id => {
     isHost = true;
+    nameMap[id] = myName;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
     addSlot(id, myName);
@@ -223,14 +233,22 @@ $('joinOnline').onclick = () => {
   if (!code) return alert('Enter room code');
   peer = new Peer();
   peer.on('open', id => {
+    nameMap[id] = myName;
     const conn = peer.connect(code);
+    conns[code] = conn;
     conn.on('open', () => {
-      conn.send({ type: 'join', peerId: id, name: myName });
-      peers[code] = { name: 'Host', conn };
+      conn.send({ type: 'hello', name: myName });
       roomCode = code;
       showOnline();
       addSlot(id, myName);
-      addSlot(code, 'Host');
+    });
+    conn.on('data', d => {
+      if (d.type === 'welcome') {
+        nameMap[code] = d.name;
+        if (!document.getElementById('slot-' + code)) addSlot(code, d.name);
+        else updateSlotName(code, d.name);
+      }
+      if (d.type === 'role') showRole(d.role, d.word, d.category);
     });
     conn.on('error', () => alert('Could not join. Check the code.'));
     peer.on('call', handleCall);
@@ -256,7 +274,7 @@ $('startGameBtn').onclick = () => {
   onlinePlayers.forEach(p => {
     const isImp = imposters.includes(p.id);
     if (p.id === peer.id) showRole(isImp ? 'imposter' : 'crew', word, cat);
-    else if (peers[p.id]?.conn) peers[p.id].conn.send({ type: 'role', role: isImp ? 'imposter' : 'crew', word, category: cat });
+    else if (conns[p.id]) conns[p.id].send({ type: 'role', role: isImp ? 'imposter' : 'crew', word, category: cat });
   });
   $('startGameBtn').classList.add('hidden');
 };
