@@ -1,4 +1,4 @@
-// Imposter Game
+// Imposter Game — short code as PeerJS ID
 const CATEGORIES = {
   Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'],
   Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'],
@@ -9,7 +9,7 @@ const CATEGORIES = {
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
+let localStream = null, peer = null, roomCode = '', isHost = false, onlinePlayers = [], myName = '', peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -98,24 +98,6 @@ function genCode() {
   let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
   return s;
 }
-async function saveCode(code, peerId) {
-  const safeId = peerId.replace(/[^a-zA-Z0-9]/g, '');
-  const url = 'https://api.keyval.org/set/imp-' + code + '/' + safeId;
-  try {
-    const r = await fetch(url);
-    const j = await r.json();
-    if (j.status === 'SUCCESS') return true;
-    alert('Save failed: ' + JSON.stringify(j));
-    return false;
-  } catch (e) { alert('Save error: ' + e.message); return false; }
-}
-async function getCode(code) {
-  try {
-    const r = await fetch('https://api.keyval.org/get/imp-' + code);
-    const j = await r.json();
-    return j.val || null;
-  } catch (e) { return null; }
-}
 
 function makeAlien(seed) {
   const c = ['#38bdf8','#7dd3fc','#0ea5e9','#22d3ee','#67e8f9'][seed % 5];
@@ -170,41 +152,31 @@ function handleCall(call) { call.answer(localStream); call.on('stream', s => add
 
 $('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
-  peer = new Peer();
-  peer.on('open', async id => {
-    fullPeerId = id;
-    roomCode = genCode();
-    const saved = await saveCode(roomCode, id);
-    if (!saved) return;
+  roomCode = genCode();
+  peer = new Peer(roomCode);
+  peer.on('open', id => {
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
     peer.on('connection', handleConn);
     peer.on('call', handleCall);
   });
+  peer.on('error', err => alert('Could not create room. Try again.'));
 };
-$('joinOnline').onclick = async () => {
+$('joinOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Player';
-  let input = $('joinCode').value.trim().toUpperCase();
-  if (!input) return alert('Enter room code');
-  if (input.includes('?ROOM=')) input = input.split('?ROOM=')[1];
-  if (input.includes('?room=')) input = input.split('?room=')[1];
-  let target = input;
-  if (input.length === 6) {
-    target = await getCode(input);
-    if (!target) return alert('Room not found: ' + input);
-  }
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (!code) return alert('Enter room code');
   peer = new Peer();
   peer.on('open', id => {
-    const conn = peer.connect(target);
+    const conn = peer.connect(code);
     conn.on('open', () => {
       conn.send({ type: 'join', peerId: id, name: myName });
-      peers[target] = { conn };
-      fullPeerId = target;
-      roomCode = input.length === 6 ? input : 'JOINED';
+      peers[code] = { conn };
+      roomCode = code;
       showOnline();
     });
-    conn.on('error', () => alert('Could not connect.'));
+    conn.on('error', () => alert('Could not join. Check the code and make sure the host is still in the room.'));
     peer.on('call', handleCall);
   });
 };
