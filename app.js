@@ -21,6 +21,7 @@ function init() {
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
   const saved = localStorage.getItem('imposterName');
   if (saved) $('onlineName').value = saved;
+  $('newPlayer').addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
 }
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
@@ -35,11 +36,11 @@ function updateTabs() {
 }
 
 $('addPlayerBtn').onclick = addPlayer;
-$('newPlayer').onkeydown = e => e.key === 'Enter' && addPlayer();
 function addPlayer() {
   const name = $('newPlayer').value.trim();
   if (!name || players.includes(name)) return;
   players.push(name); $('newPlayer').value = ''; renderPlayers();
+  $('newPlayer').focus();
 }
 function removePlayer(name) { players = players.filter(p => p !== name); renderPlayers(); }
 function renderPlayers() {
