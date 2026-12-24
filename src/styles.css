@@ -91,55 +91,34 @@
 }
 .splash-smoke {
   position: absolute;
-  inset: -6% -22% -4%;
-  z-index: 2;
+  inset: -4% -18% 0;
+  z-index: 0;
   pointer-events: none;
 }
-.splash-smoke span {
+.splash-smoke img {
   position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(236, 244, 250, 0.85), rgba(186, 206, 220, 0.35) 42%, transparent 70%);
-  filter: blur(14px);
-  mix-blend-mode: screen;
-  animation: smoke-drift 7s ease-in-out infinite;
+  pointer-events: none;
+  user-select: none;
 }
-.splash-smoke span:nth-child(1) {
-  width: 52%;
-  height: 34%;
-  left: -6%;
-  top: 30%;
+.smoke-left,
+.smoke-right {
+  width: 78%;
+  top: 2%;
+  animation: smoke-rise 7s ease-in-out infinite;
 }
-.splash-smoke span:nth-child(2) {
-  width: 50%;
-  height: 32%;
-  right: -8%;
-  top: 36%;
-  animation-duration: 9s;
-  animation-delay: -2.5s;
+.smoke-left { left: -34%; }
+.smoke-right {
+  right: -34%;
+  animation-name: smoke-rise-flip;
+  animation-duration: 8.5s;
+  animation-delay: -3s;
 }
-.splash-smoke span:nth-child(3) {
-  width: 46%;
-  height: 28%;
-  left: -2%;
-  top: 8%;
-  animation-duration: 8s;
-  animation-delay: -4s;
-}
-.splash-smoke span:nth-child(4) {
-  width: 88%;
-  height: 24%;
-  left: 6%;
-  bottom: 0;
-  animation-duration: 6.5s;
-  animation-delay: -1s;
-}
-.splash-smoke span:nth-child(5) {
-  width: 40%;
-  height: 26%;
-  right: 0;
-  top: 10%;
-  animation-duration: 10s;
-  animation-delay: -6s;
+.smoke-low {
+  width: 130%;
+  left: -16%;
+  bottom: 2%;
+  opacity: 0.8;
+  animation: smoke-slide 9s ease-in-out infinite;
 }
 .splash-glow {
   position: absolute;
@@ -149,8 +128,8 @@
   height: 36%;
   border-radius: 999px;
   background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 40%, transparent), transparent 70%);
-  filter: blur(18px);
-  opacity: 0.7;
+  filter: blur(28px);
+  opacity: 0.35;
 }
 .splash-float {
   position: absolute;
@@ -158,6 +137,8 @@
   animation: splash-float 5.2s ease-in-out infinite;
 }
 .splash-ghost {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -212,9 +193,17 @@
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -8px, 0); }
 }
-@keyframes smoke-drift {
-  0%, 100% { opacity: 0.45; transform: translate3d(0, 10px, 0) scale(0.92); }
-  50% { opacity: 0.95; transform: translate3d(14px, -22px, 0) scale(1.12); }
+@keyframes smoke-rise {
+  0%, 100% { opacity: 0.55; transform: translate3d(0, 12px, 0) scale(0.98); }
+  50% { opacity: 0.95; transform: translate3d(8px, -26px, 0) scale(1.04); }
+}
+@keyframes smoke-rise-flip {
+  0%, 100% { opacity: 0.5; transform: scaleX(-1) translate3d(0, 16px, 0); }
+  50% { opacity: 0.9; transform: scaleX(-1) translate3d(10px, -22px, 0); }
+}
+@keyframes smoke-slide {
+  0%, 100% { opacity: 0.45; transform: translate3d(-12px, 8px, 0) scale(1); }
+  50% { opacity: 0.8; transform: translate3d(16px, -10px, 0) scale(1.05); }
 }
 @keyframes splash-in {
   from { opacity: 0; transform: translate3d(0, 8px, 0); }

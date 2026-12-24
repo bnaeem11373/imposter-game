@@ -346,14 +346,12 @@ export function GameApp() {
           <span className="splash-stage">
             <span className="splash-glow" />
             <span className="splash-float">
-              <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="splash-ghost" />
               <span className="splash-smoke" aria-hidden>
-                <span />
-                <span />
-                <span />
-                <span />
-                <span />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-left" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-right" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-b.png?v=1`} alt="" className="smoke-low" />
               </span>
+              <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="splash-ghost" />
             </span>
           </span>
           <h1 className="splash-word" dir="ltr">
