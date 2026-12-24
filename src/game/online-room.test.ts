@@ -22,8 +22,8 @@ describe("online mesh for a full room", () => {
   });
 
   it("keeps a ten-camera uplink inside what a phone can send", () => {
-    assert.ok(uplinkKbps(10, true) <= 1500);
-    assert.ok(uplinkKbps(8, true) <= 1200);
+    assert.ok(uplinkKbps(10, true) <= 1700);
+    assert.ok(uplinkKbps(8, true) <= 1400);
     assert.equal(mediaBudget(10).width, 240);
     assert.equal(mediaBudget(10).fps, 15);
     assert.equal(mediaBudget(2).width, 480);

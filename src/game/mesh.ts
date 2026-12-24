@@ -2,9 +2,9 @@ export const MAX_PLAYERS = 10;
 
 export function mediaBudget(players: number) {
   const n = Math.max(1, players);
-  if (n >= 8) return { width: 240, height: 240, fps: 15, videoBitrate: 140_000, audioBitrate: 20_000 };
-  if (n >= 5) return { width: 320, height: 320, fps: 20, videoBitrate: 220_000, audioBitrate: 24_000 };
-  return { width: 480, height: 480, fps: 24, videoBitrate: 450_000, audioBitrate: 32_000 };
+  if (n >= 8) return { width: 240, height: 240, fps: 15, videoBitrate: 140_000, audioBitrate: 32_000 };
+  if (n >= 5) return { width: 320, height: 320, fps: 20, videoBitrate: 220_000, audioBitrate: 32_000 };
+  return { width: 480, height: 480, fps: 24, videoBitrate: 450_000, audioBitrate: 40_000 };
 }
 
 /** One link per pair. A peer offers only when it has media and no link yet. */

@@ -950,7 +950,7 @@ export class OnlineRoom {
   private async capture(audio: boolean, video: boolean): Promise<MediaStream | null> {
     if (!navigator.mediaDevices?.getUserMedia) return null;
     const budget = mediaBudget(Math.max(this.roster.length, 1));
-    const audioLive = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, latency: 0 } as MediaTrackConstraints;
+    const audioLive = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true } as MediaTrackConstraints;
     const videoLive = video
       ? { facingMode: "user", width: { ideal: budget.width, max: budget.width }, height: { ideal: budget.height, max: budget.height }, frameRate: { ideal: budget.fps, max: budget.fps } }
       : false;
@@ -981,8 +981,11 @@ export class OnlineRoom {
       if (track.kind === "video") {
         encoding.maxBitrate = budget.videoBitrate;
         encoding.maxFramerate = budget.fps;
+        encoding.priority = "low";
+        params.degradationPreference = "maintain-framerate";
       } else {
         encoding.maxBitrate = budget.audioBitrate;
+        encoding.priority = "high";
       }
       void sender.setParameters(params).catch(() => {});
     }
@@ -990,9 +993,9 @@ export class OnlineRoom {
       const live = receiver as RTCRtpReceiver & { playoutDelayHint?: number; jitterBufferTarget?: number };
       live.playoutDelayHint = 0;
       try {
-        live.jitterBufferTarget = 0;
+        live.jitterBufferTarget = 0.02;
       } catch {
-        /* some browsers reject a zero target */
+        /* some browsers reject a tiny target */
       }
     }
   }
