@@ -1,4 +1,4 @@
-// Imposter Game
+// Imposter Game — short codes via keyval.org
 const CATEGORIES = {
   Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'],
   Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'],
@@ -8,6 +8,7 @@ const CATEGORIES = {
   Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers']
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
+const KV_PREFIX = 'imposter-room-';
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
 let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', myColor = COLORS[0], peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
@@ -93,7 +94,26 @@ $('finishVote').onclick = () => {
 };
 $('playAgain').onclick = () => { $('voteSection').classList.add('hidden'); $('home').classList.remove('hidden'); votes = {}; };
 
-// Online
+// Online + short codes
+function genShortCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+async function saveRoom(shortCode, peerId) {
+  try {
+    await fetch('https://api.keyval.org/set/' + KV_PREFIX + shortCode + '/' + encodeURIComponent(peerId));
+  } catch (e) { console.warn('KV save failed', e); }
+}
+async function lookupRoom(shortCode) {
+  try {
+    const r = await fetch('https://api.keyval.org/get/' + KV_PREFIX + shortCode);
+    const j = await r.json();
+    return j.val || null;
+  } catch (e) { return null; }
+}
+
 function makeAlien(seed) {
   const c = ['#38bdf8','#7dd3fc','#0ea5e9','#22d3ee','#67e8f9'][seed % 5];
   const ant = seed % 2 === 0;
@@ -145,12 +165,13 @@ function handleConn(conn) {
 }
 function handleCall(call) { call.answer(localStream); call.on('stream', s => addVideo(s, peers[call.peer]?.name || 'Player', false)); }
 
-$('createOnline').onclick = () => {
+$('createOnline').onclick = async () => {
   myName = $('onlineName').value.trim() || 'Host';
   peer = new Peer();
-  peer.on('open', id => {
+  peer.on('open', async id => {
     fullPeerId = id;
-    roomCode = id.slice(0, 6).toUpperCase();
+    roomCode = genShortCode();
+    await saveRoom(roomCode, id);
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
@@ -158,24 +179,28 @@ $('createOnline').onclick = () => {
     peer.on('call', handleCall);
   });
 };
-$('joinOnline').onclick = () => {
+$('joinOnline').onclick = async () => {
   myName = $('onlineName').value.trim() || 'Player';
-  let code = $('joinCode').value.trim();
-  if (!code) return alert('Enter room code');
-  // If short code, we can't resolve it - user must use full ID or link
-  // For now, assume they paste the full peer ID or we extract from link
-  if (code.includes('?room=')) code = code.split('?room=')[1];
+  let input = $('joinCode').value.trim().toUpperCase();
+  if (!input) return alert('Enter room code');
+  if (input.includes('?ROOM=')) input = input.split('?ROOM=')[1];
+  if (input.includes('?room=')) input = input.split('?room=')[1];
+  let targetId = input;
+  if (input.length === 6) {
+    targetId = await lookupRoom(input);
+    if (!targetId) return alert('Room not found. Check the code and try again.');
+  }
   peer = new Peer();
   peer.on('open', id => {
-    const conn = peer.connect(code);
+    const conn = peer.connect(targetId);
     conn.on('open', () => {
       conn.send({ type: 'join', peerId: id, name: myName });
-      peers[code] = { conn };
-      fullPeerId = code;
-      roomCode = code.slice(0, 6).toUpperCase();
+      peers[targetId] = { conn };
+      fullPeerId = targetId;
+      roomCode = input.length === 6 ? input : input.slice(0, 6);
       showOnline();
     });
-    conn.on('error', () => alert('Could not join. Make sure the host is still in the room and you have the correct code.'));
+    conn.on('error', () => alert('Could not connect. Host may have left.'));
     peer.on('call', handleCall);
   });
 };
@@ -187,10 +212,8 @@ function showOnline() {
   getMedia();
 }
 $('copyLink').onclick = () => {
-  // Copy just the short code for display, but also provide full ID in the link
-  const shortCode = roomCode;
-  navigator.clipboard.writeText(shortCode);
-  alert('Code copied: ' + shortCode + '\n\nShare this link for easy join:\n' + location.origin + location.pathname + '?room=' + fullPeerId);
+  navigator.clipboard.writeText(roomCode);
+  alert('Code copied: ' + roomCode);
 };
 $('leaveBtn').onclick = () => location.reload();
 function showRole(role, word, cat) {
