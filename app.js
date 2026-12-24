@@ -13,7 +13,6 @@ const LANG = {
     cats: { 'حيوانات': ['كلب','قطة','أسد','نمر','فيل','زرافة','حمار وحشي','قرد','دب','ذئب','ثعلب','غزال','أرنب','حصان','بقرة','خنزير','خروف','ماعز','كنغر','بطريق','دلفين','قرش','حوت','نسر','بومة','ببغاء','ثعبان','تمساح','سلحفاة','ضفدع','باندا','كوالا'], 'طعام': ['بيتزا','برغر','سوشي','مكرونة','تاكو','ستيك','سلطة','آيس كريم','شوكولاتة','تفاح','موز','قهوة','كعكة','ساندويش','هوت دوغ','بطاطس مقلية','نودلز','أرز','خبز','جبن','بيضة','بيكون','بانكيك','وافل','دونت','كوكيز'], 'أشياء': ['هاتف','لابتوب','كتاب','كرسي','طاولة','سيارة','ساعة','زجاجة','مصباح','حقيبة','كاميرا','سماعات','مفتاح','مظلة','مرآة','ساعة','قلم','قلم رصاص','دفتر','حقيبة ظهر','محفظة','نظارات','حذاء','سترة','قبعة'], 'أماكن': ['شاطئ','جبل','غابة','مدينة','صحراء','جزيرة','بحيرة','نهر','حديقة','متحف','مطار','مستشفى','مدرسة','مكتبة','مطعم','مقهى','مول','ملعب','مسرح','سينما','حديقة حيوان','حوض أسماك'], 'رياضة': ['كرة قدم','كرة سلة','تنس','بيسبول','كرة قدم أمريكية','جولف','سباحة','جري','دراجة','ملاكمة','مصارعة','تزلج','تزحلق','ركوب الأمواج','تزلج على الألواح','كرة طائرة','هوكي','كريكت','رغبي','بدمنتون'], 'أفلام': ['حرب النجوم','هاري بوتر','سيد الخواتم','المصفوفة','البداية','تايتانك','أفاتار','جوراسك بارك','الأسد الملك','المتجمدة','حكاية لعبة','البحث عن نيمو','شرك','الرجل العنكبوت','باتمان','سوبرمان','الرجل الحديدي','المنتقمون'] }
   }
 };
-const LANGS = ['en', 'ur', 'ar'];
 let lang = localStorage.getItem('imposterLang') || 'en';
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = [], impostersCount = 1, discussTime = 120;
@@ -30,7 +29,9 @@ function init() {
   $('rulesBtn').onclick = () => $('rulesModal').classList.remove('hidden');
   $('closeRules').onclick = () => $('rulesModal').classList.add('hidden');
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
-  $('langBtn').onclick = toggleLang;
+  $('langEn').onclick = () => setLang('en');
+  $('langUr').onclick = () => setLang('ur');
+  $('langAr').onclick = () => setLang('ar');
   const saved = localStorage.getItem('imposterName');
   if (saved) $('onlineName').value = saved;
   $('newPlayer').addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
@@ -40,9 +41,8 @@ function init() {
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
 
-function toggleLang() {
-  const idx = LANGS.indexOf(lang);
-  lang = LANGS[(idx + 1) % LANGS.length];
+function setLang(newLang) {
+  lang = newLang;
   localStorage.setItem('imposterLang', lang);
   selectedCategories = Object.keys(getCats());
   applyLang();
@@ -51,9 +51,8 @@ function toggleLang() {
 function applyLang() {
   document.body.dir = isRTL() ? 'rtl' : 'ltr';
   document.documentElement.lang = lang;
-  const langLabels = { en: 'اردو', ur: 'عربي', ar: 'EN' };
-  $('langBtn').textContent = langLabels[lang];
-  $('themeBtn').innerHTML = '🌙 ' + t('darker');
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  $('lang' + lang.charAt(0).toUpperCase() + lang.slice(1)).classList.add('active');
   $('tabLocal').textContent = t('onePhone');
   $('tabOnline').textContent = t('online');
   $('newPlayer').placeholder = t('addPlayer');
