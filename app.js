@@ -106,25 +106,36 @@ function makeAlien(seed) {
     (ant ? '<line x1="32" y1="30" x2="22" y2="10" stroke="#7dd3fc" stroke-width="2"/><circle cx="22" cy="8" r="3" fill="#7dd3fc"/><line x1="68" y1="30" x2="78" y2="10" stroke="#7dd3fc" stroke-width="2"/><circle cx="78" cy="8" r="3" fill="#7dd3fc"/>' : '') +
     '<ellipse cx="38" cy="50" rx="5" ry="7" fill="#020a14"/><ellipse cx="62" cy="50" rx="5" ry="7" fill="#020a14"/><path d="M42 68 Q50 75 58 68" fill="none" stroke="#020a14" stroke-width="2"/></svg></div>';
 }
-function addVideo(stream, label, muted) {
+
+function addPlayerSlot(peerId, name, stream) {
+  if (document.getElementById('slot-' + peerId)) return;
   const wrap = document.createElement('div');
   wrap.className = 'video-wrap';
+  wrap.id = 'slot-' + peerId;
   const v = document.createElement('video');
-  v.srcObject = stream; v.autoplay = true; v.playsInline = true; v.muted = muted;
-  v.style.display = camOn ? 'block' : 'none';
+  v.autoplay = true; v.playsInline = true; v.muted = (peerId === peer.id);
+  if (stream) v.srcObject = stream;
+  v.style.display = (stream && camOn) ? 'block' : 'none';
   const a = document.createElement('div');
-  a.innerHTML = makeAlien((label || 'X').charCodeAt(0) + (label || '').length);
-  a.style.display = camOn ? 'none' : 'block';
+  a.innerHTML = makeAlien((name || 'X').charCodeAt(0) + (name || '').length);
+  a.style.display = (stream && camOn) ? 'none' : 'block';
   const t = document.createElement('div');
-  t.className = 'name-tag'; t.textContent = label;
+  t.className = 'name-tag'; t.textContent = name;
   wrap.append(v, a, t);
   wrap._v = v; wrap._a = a;
   $('videos').appendChild(wrap);
 }
+function updateSlot(peerId, stream) {
+  const slot = document.getElementById('slot-' + peerId);
+  if (!slot) return;
+  if (stream && slot._v) { slot._v.srcObject = stream; slot._v.style.display = camOn ? 'block' : 'none'; }
+  if (slot._a) slot._a.style.display = (stream && camOn) ? 'none' : 'block';
+}
 function updateCam() {
   document.querySelectorAll('.video-wrap').forEach(w => {
-    if (w._v) w._v.style.display = camOn ? 'block' : 'none';
-    if (w._a) w._a.style.display = camOn ? 'none' : 'block';
+    const hasStream = w._v && w._v.srcObject;
+    if (w._v) w._v.style.display = (hasStream && camOn) ? 'block' : 'none';
+    if (w._a) w._a.style.display = (hasStream && camOn) ? 'none' : 'block';
   });
 }
 async function getMedia() {
@@ -132,7 +143,7 @@ async function getMedia() {
     localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     localStream.getVideoTracks().forEach(t => t.enabled = false);
     localStream.getAudioTracks().forEach(t => t.enabled = false);
-    addVideo(localStream, myName, true);
+    updateSlot(peer.id, localStream);
   } catch (e) {}
 }
 $('micBtn').onclick = () => { if (!localStream) return getMedia().then(() => $('micBtn').click()); micOn = !micOn; localStream.getAudioTracks().forEach(t => t.enabled = micOn); $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off'; };
@@ -143,26 +154,41 @@ function handleConn(conn) {
     if (d.type === 'join' && isHost) {
       peers[d.peerId] = { name: d.name, conn };
       onlinePlayers.push({ id: d.peerId, name: d.name });
+      addPlayerSlot(d.peerId, d.name, null);
       if (localStream) peer.call(d.peerId, localStream);
+      updateStartBtn();
     }
     if (d.type === 'role') showRole(d.role, d.word, d.category);
+    if (d.type === 'start') { $('startGameBtn').classList.add('hidden'); }
   });
 }
-function handleCall(call) { call.answer(localStream); call.on('stream', s => addVideo(s, peers[call.peer]?.name || 'Player', false)); }
+function handleCall(call) {
+  call.answer(localStream);
+  call.on('stream', s => {
+    const name = peers[call.peer]?.name || 'Player';
+    if (!document.getElementById('slot-' + call.peer)) addPlayerSlot(call.peer, name, s);
+    else updateSlot(call.peer, s);
+  });
+}
+function updateStartBtn() {
+  if (isHost && onlinePlayers.length >= 3) $('startGameBtn').classList.remove('hidden');
+  else $('startGameBtn').classList.add('hidden');
+}
 
 $('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
   roomCode = genCode();
   peer = new Peer(roomCode);
   peer.on('open', id => {
-    console.log('Peer opened with ID:', id);
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
+    addPlayerSlot(id, myName, null);
     peer.on('connection', handleConn);
     peer.on('call', handleCall);
+    updateStartBtn();
   });
-  peer.on('error', err => { console.error('Peer error:', err); alert('Room error: ' + err.type); });
+  peer.on('error', err => alert('Room error. Try again.'));
 };
 $('joinOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Player';
@@ -173,9 +199,11 @@ $('joinOnline').onclick = () => {
     const conn = peer.connect(code);
     conn.on('open', () => {
       conn.send({ type: 'join', peerId: id, name: myName });
-      peers[code] = { conn };
+      peers[code] = { name: 'Host', conn };
       roomCode = code;
       showOnline();
+      addPlayerSlot(id, myName, null);
+      addPlayerSlot(code, 'Host', null);
     });
     conn.on('error', () => alert('Could not join. Check the code.'));
     peer.on('call', handleCall);
@@ -193,6 +221,19 @@ $('copyLink').onclick = () => {
   alert('Copied: ' + roomCode);
 };
 $('leaveBtn').onclick = () => location.reload();
+$('startGameBtn').onclick = () => {
+  if (!isHost || onlinePlayers.length < 3) return;
+  const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
+  const word = CATEGORIES[cat][Math.floor(Math.random() * CATEGORIES[cat].length)];
+  const shuffled = [...onlinePlayers].sort(() => Math.random() - 0.5);
+  const imposters = shuffled.slice(0, impostersCount).map(p => p.id);
+  onlinePlayers.forEach(p => {
+    const isImp = imposters.includes(p.id);
+    if (p.id === peer.id) showRole(isImp ? 'imposter' : 'crew', word, cat);
+    else if (peers[p.id]) peers[p.id].conn.send({ type: 'role', role: isImp ? 'imposter' : 'crew', word, category: cat });
+  });
+  $('startGameBtn').classList.add('hidden');
+};
 function showRole(role, word, cat) {
   $('roleDisplay').innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
 }
