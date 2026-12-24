@@ -1,5 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(180deg, #0c2340 0%, #020a14 100%); color: #e0f7ff; min-height: 100vh; }
+body[dir="rtl"] { font-family: 'Noto Nastaliq Urdu', -apple-system, BlinkMacSystemFont, sans-serif; }
 body.darker { background: linear-gradient(180deg, #050d18 0%, #010408 100%); }
 .hidden { display: none !important; }
 #app { padding: 1rem; max-width: 480px; margin: 0 auto; }
@@ -85,6 +86,7 @@ h1 { font-size: 1.6rem; color: #7dd3fc; text-shadow: 0 0 20px rgba(56, 189, 248,
 #controls button:active { transform: scale(0.95); }
 #startGameBtn { margin-top: 0.8rem; }
 input { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 0.8rem; font-size: 16px !important; width: 100%; margin-bottom: 0.6rem; -webkit-appearance: none; appearance: none; touch-action: manipulation; -webkit-user-select: text; user-select: text; transition: border-color 0.2s, box-shadow 0.2s; }
+body[dir="rtl"] input { font-family: 'Noto Nastaliq Urdu', sans-serif; }
 input:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.3); }
 .or { text-align: center; margin: 0.8rem 0; opacity: 0.55; }
 .hint { text-align: center; opacity: 0.7; margin-top: 0.4rem; font-size: 0.85rem; }
