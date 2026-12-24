@@ -102,16 +102,21 @@ function genShortCode() {
   return c;
 }
 async function saveRoom(shortCode, peerId) {
+  const url = 'https://api.keyval.org/set/' + KV_PREFIX + shortCode + '/' + encodeURIComponent(peerId);
   try {
-    await fetch('https://api.keyval.org/set/' + KV_PREFIX + shortCode + '/' + encodeURIComponent(peerId));
-  } catch (e) { console.warn('KV save failed', e); }
+    const res = await fetch(url);
+    const j = await res.json();
+    console.log('Saved room', shortCode, j);
+    if (j.status !== 'SUCCESS') console.warn('Save failed', j);
+  } catch (e) { console.error('KV save error', e); }
 }
 async function lookupRoom(shortCode) {
   try {
-    const r = await fetch('https://api.keyval.org/get/' + KV_PREFIX + shortCode);
-    const j = await r.json();
+    const res = await fetch('https://api.keyval.org/get/' + KV_PREFIX + shortCode);
+    const j = await res.json();
+    console.log('Lookup', shortCode, j);
     return j.val || null;
-  } catch (e) { return null; }
+  } catch (e) { console.error('Lookup error', e); return null; }
 }
 
 function makeAlien(seed) {
