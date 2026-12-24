@@ -217,15 +217,15 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
     const video = videoRef.current;
     const audio = audioRef.current;
     if (video) {
-      video.srcObject = seat.stream;
-      if (seat.stream) void video.play().catch(() => {});
+      video.srcObject = seat.cam && seat.stream ? seat.stream : null;
+      if (seat.cam && seat.stream) void video.play().catch(() => {});
     }
     if (audio) {
       audio.srcObject = self ? null : seat.stream;
       audio.volume = 1;
       if (seat.stream && !self) void audio.play().catch(() => {});
     }
-  }, [seat.stream, self]);
+  }, [seat.stream, seat.cam, self]);
   useEffect(() => watchVoice((level) => {
     if (audioRef.current) audioRef.current.volume = level;
   }), []);
@@ -954,7 +954,7 @@ function OnlineScreen(props: {
       {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
-      <div className={snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}>
+      <div className={snap.seats.length < 2 ? "mx-auto w-full max-w-56" : snap.seats.length >= 7 ? "grid grid-cols-3 gap-1.5" : "grid grid-cols-2 gap-2"}>
         {snap.seats.map((seat, index) => (
           <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} delay={index} />
         ))}

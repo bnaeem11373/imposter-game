@@ -1,8 +1,8 @@
 import type { DataConnection, MediaConnection, Peer } from "peerjs";
 import { shuffle, tallyVotes } from "./rules";
+import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const MAX_PLAYERS = 8;
 
 export type Phase = "lobby" | "roles" | "discuss" | "vote" | "results";
 export type RoomError = "room" | "join" | "media" | "host" | "full" | "busy" | "left" | null;
@@ -218,7 +218,7 @@ export class OnlineRoom {
   private hostConn: DataConnection | null = null;
   private conns = new Map<string, DataConnection>();
   private extra = new Map<string, DataConnection>();
-  private outbound = new Map<string, MediaConnection>();
+  private links = new Map<string, MediaConnection>();
   private roster: { id: string; name: string }[] = [];
   private flags = new Map<string, { cam: boolean; mic: boolean }>();
   private remotes = new Map<string, MediaStream>();
@@ -253,6 +253,7 @@ export class OnlineRoom {
   private results: ResultView | null = null;
   private camOn = false;
   private micOn = false;
+  private fitted = 0;
   private mediaGen = 0;
   private k: 1 | 2 = 1;
   private banner: "left" | null = null;
@@ -671,7 +672,7 @@ export class OnlineRoom {
       this.keepCode = true;
       this.roster = msg.players;
       this.status = "in-room";
-      this.publish();
+      this.noteRoster();
       this.emit();
       return;
     }
@@ -889,8 +890,8 @@ export class OnlineRoom {
     this.readyIds.delete(id);
     this.flags.delete(id);
     this.remotes.delete(id);
-    this.outbound.get(id)?.close();
-    this.outbound.delete(id);
+    this.links.get(id)?.close();
+    this.links.delete(id);
     this.expected = this.expected.filter((x) => x !== id);
     const dealerGone = id === this.dealerId && this.phase !== "lobby" && this.phase !== "results";
     if (this.phase !== "lobby" && this.phase !== "results" && (this.roster.length < 2 || dealerGone)) {
@@ -924,21 +925,23 @@ export class OnlineRoom {
         return;
       }
       prev?.getTracks().forEach((t) => t.stop());
-      this.dropCalls();
       if (!stream) {
         this.micOn = false;
         this.camOn = false;
         this.stream = null;
+        this.dropCalls();
         this.error = "media";
         this.emit();
         return;
       }
       this.stream = stream;
+      this.fitted = mediaBudget(this.roster.length).width;
       if (this.camOn && stream.getVideoTracks().length === 0) this.camOn = false;
       if (this.micOn && stream.getAudioTracks().length === 0) this.micOn = false;
       this.error = this.error === "media" ? null : this.error;
       if (!this.micOn && !this.camOn) this.stopStream();
     }
+    this.retie();
     this.publish();
     this.pushMedia();
     this.emit();
@@ -946,9 +949,12 @@ export class OnlineRoom {
 
   private async capture(audio: boolean, video: boolean): Promise<MediaStream | null> {
     if (!navigator.mediaDevices?.getUserMedia) return null;
+    const budget = mediaBudget(Math.max(this.roster.length, 1));
     const audioLive = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, latency: 0 } as MediaTrackConstraints;
-    const videoLive: MediaTrackConstraints = { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } };
-    const tries: MediaStreamConstraints[] = [{ audio: audio ? audioLive : false, video: video ? videoLive : false }];
+    const videoLive = video
+      ? { facingMode: "user", width: { ideal: budget.width, max: budget.width }, height: { ideal: budget.height, max: budget.height }, frameRate: { ideal: budget.fps, max: budget.fps } }
+      : false;
+    const tries: MediaStreamConstraints[] = [{ audio: audio ? audioLive : false, video: videoLive }];
     if (audio || video) tries.push({ audio, video });
     if (audio && video) tries.push({ audio: true, video: false }, { audio: false, video: true });
     for (const constraints of tries) {
@@ -964,47 +970,107 @@ export class OnlineRoom {
     return null;
   }
 
-  private tune(call: MediaConnection) {
-    const pc = call.peerConnection;
-    if (!pc) return;
+  private limit(pc: RTCPeerConnection) {
+    const budget = mediaBudget(this.roster.length);
+    for (const sender of pc.getSenders()) {
+      const track = sender.track;
+      if (!track) continue;
+      const params = sender.getParameters();
+      if (!params.encodings?.length) params.encodings = [{}];
+      const encoding = params.encodings[0]!;
+      if (track.kind === "video") {
+        encoding.maxBitrate = budget.videoBitrate;
+        encoding.maxFramerate = budget.fps;
+      } else {
+        encoding.maxBitrate = budget.audioBitrate;
+      }
+      void sender.setParameters(params).catch(() => {});
+    }
     for (const receiver of pc.getReceivers()) {
       const live = receiver as RTCRtpReceiver & { playoutDelayHint?: number; jitterBufferTarget?: number };
       live.playoutDelayHint = 0;
-      live.jitterBufferTarget = 0;
+      try {
+        live.jitterBufferTarget = 0;
+      } catch {
+        /* some browsers reject a zero target */
+      }
     }
+  }
+
+  private retie() {
+    if (!this.stream) return;
+    for (const [id, call] of [...this.links]) {
+      const pc = call.peerConnection;
+      const senders = pc?.getSenders() ?? [];
+      let reopen = false;
+      for (const track of this.stream.getTracks()) {
+        const sender = senders.find((item) => item.track?.kind === track.kind);
+        if (!sender) reopen = true;
+        else void sender.replaceTrack(track);
+      }
+      if (reopen) {
+        call.close();
+        this.links.delete(id);
+      } else if (pc) this.limit(pc);
+    }
+  }
+
+  private noteRoster() {
+    const width = mediaBudget(this.roster.length).width;
+    if (this.camOn && this.stream && this.fitted !== width) {
+      void this.ensureStream();
+      return;
+    }
+    this.publish();
   }
 
   private publish() {
     if (!this.peer || !this.stream || (!this.micOn && !this.camOn)) return;
     for (const seat of this.roster) {
-      if (seat.id === this.selfId || this.outbound.has(seat.id)) continue;
+      if (!shouldOffer(this.selfId, seat.id, true, this.links.has(seat.id))) continue;
       const call = this.peer.call(seat.id, this.stream);
-      if (call) this.wireCall(seat.id, call, true);
+      if (!call) continue;
+      this.links.set(seat.id, call);
+      this.wireCall(seat.id, call);
     }
   }
 
   private onCall(call: MediaConnection) {
+    const id = call.peer;
+    const existing = this.links.get(id);
+    if (existing && existing !== call) {
+      if (this.selfId > id) {
+        call.close();
+        return;
+      }
+      this.links.delete(id);
+      existing.close();
+    }
+    this.links.set(id, call);
     if (this.stream && (this.micOn || this.camOn)) call.answer(this.stream);
     else call.answer();
-    this.wireCall(call.peer, call, false);
+    this.wireCall(id, call);
   }
 
-  private wireCall(id: string, call: MediaConnection, outbound: boolean) {
-    if (outbound) this.outbound.set(id, call);
-    this.tune(call);
+  private wireCall(id: string, call: MediaConnection) {
+    const cap = () => {
+      const pc = call.peerConnection;
+      if (pc) this.limit(pc);
+    };
+    cap();
+    setTimeout(cap, 500);
     call.on("stream", (stream) => {
-      this.tune(call);
+      cap();
       const prev = this.remotes.get(id);
       if (prev && prev.getAudioTracks().length > 0 && stream.getAudioTracks().length === 0) return;
       this.remotes.set(id, stream);
       this.emit();
     });
-    call.on("close", () => {
-      if (outbound) this.outbound.delete(id);
-    });
-    call.on("error", () => {
-      if (outbound) this.outbound.delete(id);
-    });
+    const forget = () => {
+      if (this.links.get(id) === call) this.links.delete(id);
+    };
+    call.on("close", forget);
+    call.on("error", forget);
   }
 
   private pushMedia() {
@@ -1039,7 +1105,7 @@ export class OnlineRoom {
 
   private broadcastRoster() {
     this.broadcast({ t: "roster", players: this.roster.map((p) => ({ id: p.id, name: p.name })) });
-    this.publish();
+    this.noteRoster();
     this.emit();
   }
 
@@ -1069,8 +1135,8 @@ export class OnlineRoom {
   }
 
   private dropCalls() {
-    for (const call of this.outbound.values()) call.close();
-    this.outbound.clear();
+    for (const call of this.links.values()) call.close();
+    this.links.clear();
   }
 
   private stopStream() {
