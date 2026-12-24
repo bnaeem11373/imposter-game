@@ -527,8 +527,8 @@ export function GameApp() {
 
       {!local && !(snap && snap.status !== "error") && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <header className="mb-3 pr-14">
-            <h1 className="text-4xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
+          <header className="mb-3 pe-14">
+            <h1 dir="ltr" className="text-4xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
           <div className="mb-3 grid grid-cols-2 gap-2">
@@ -538,7 +538,7 @@ export function GameApp() {
 
           {mode === "local" ? (
             <section className="flex flex-col gap-4 py-2">
-              <p className="text-xs tracking-widest text-muted">{players.length} {t(lang, "players")}</p>
+              <p className={`text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length} {t(lang, "players")}</p>
               <div className="flex flex-wrap gap-2">
                 {players.map((player) => (
                   <span key={player} className="chip-in flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
@@ -610,8 +610,8 @@ export function GameApp() {
       )}
 
       {rulesOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
-          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+        <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
+          <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
             <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "howToPlay")}</h2>
             <div className="flex flex-col gap-3 text-sm leading-relaxed text-fg">
               <p>{t(lang, "rulesLocal")}</p>
@@ -624,8 +624,8 @@ export function GameApp() {
       )}
 
       {catOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
-          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+        <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
+          <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
             <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "categories")}</h2>
             <div className="flex flex-wrap gap-2">
               {Object.keys(WORDS[lang]).map((cat) => {
@@ -642,8 +642,8 @@ export function GameApp() {
         </div>
       )}
       {installOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
-          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+        <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
+          <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
             <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "addHome")}</h2>
             <p className="text-sm leading-relaxed text-fg">{t(lang, "addHomeHelp")}</p>
             <div className="mt-4"><Btn onClick={() => setInstallOpen(false)}>{t(lang, "gotIt")}</Btn></div>
@@ -652,8 +652,8 @@ export function GameApp() {
       )}
 
       {settingsOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
-          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+        <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
+          <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
             <h2 className="mb-4 text-xl font-bold text-primary">{t(lang, "settings")}</h2>
             <div className="mb-4 flex gap-2">
               {(["en", "ur", "ar"] as const).map((item) => (
@@ -682,7 +682,7 @@ export function GameApp() {
       )}
 
       {!splash && (
-        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] right-6 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
+        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] end-6 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
           <Settings className="size-4" />
         </button>
       )}
@@ -755,7 +755,7 @@ function RevealBurst({
       {SPARKS.map(([x, y, color], index) => (
         <span key={index} className="reveal-spark" style={{ ["--x" as string]: x, ["--y" as string]: y, background: color, animationDelay: `${index * 25}ms` }} />
       ))}
-      <h2 className={`reveal-title uppercase ${toneClass}`}>{title}</h2>
+      <h2 className={`reveal-title ${toneClass}`}>{title}</h2>
       <div className="relative z-10 flex flex-wrap items-end justify-center gap-5">
         {people.map((person, index) => (
           <span key={person.name} className="reveal-face flex flex-col items-center gap-2" style={{ animationDelay: `${0.08 + index * 0.14}s` }}>
@@ -765,8 +765,8 @@ function RevealBurst({
         ))}
       </div>
       <div className="reveal-word relative z-10 w-full rounded-card border border-danger bg-surface px-4 py-6">
-        <p className="text-xs tracking-[0.35em] text-muted">{wordLabel}</p>
-        <p className="mt-2 break-words text-[clamp(2rem,10vw,3.25rem)] font-extrabold leading-none">{word}</p>
+        <p className="track-label text-xs text-muted">{wordLabel}</p>
+        <p dir="auto" className="secret-word mt-2 break-words">{word}</p>
         <p className="mt-3 text-sm font-semibold text-primary">{category}</p>
       </div>
       {children ? <div className="relative z-10 w-full">{children}</div> : null}
@@ -798,10 +798,12 @@ function LocalScreen({
     const looked = new Set(round.seen);
     const allSeen = round.players.every((player) => looked.has(player));
     return (
-      <section className="stage-in flex min-h-0 flex-1 flex-col gap-3">
-        <p className="look-kicker">{t(lang, "eyesOnly")}</p>
-        <h2 className="text-3xl font-extrabold">{t(lang, "tapName")}</h2>
-        <p className="text-sm text-muted">{t(lang, "tapHint")}</p>
+      <section className="stage-in flex min-h-0 flex-1 flex-col gap-4">
+        <div className="pe-14">
+          <p className="look-kicker">{t(lang, "eyesOnly")}</p>
+          <h2 className="text-3xl font-extrabold">{t(lang, "tapName")}</h2>
+          <p className="text-sm text-muted">{t(lang, "tapHint")}</p>
+        </div>
         <div className="flex flex-col gap-2">
           {round.players.map((player, index) => {
             const done = looked.has(player);
@@ -812,7 +814,6 @@ function LocalScreen({
                 disabled={done}
                 onClick={() => patch({ step: "seen", index })}
                 className={`look-row flex min-h-16 items-center gap-3 rounded-card border px-3 text-start ${done ? "look-done border-line bg-surface/40 text-muted" : "look-live border-primary bg-surface"}`}
-                style={{ animationDelay: `${index * 70}ms` }}
               >
                 <AlienFace src={faces.get(player) ?? ""} className={`size-12 rounded-full border-2 ${done ? "border-line" : "face-glow border-primary"}`} />
                 <span dir="auto" className="min-w-0 flex-1 truncate text-xl font-bold">{player}</span>
@@ -839,13 +840,13 @@ function LocalScreen({
         <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
           {imp ? (
             <>
-              <p className="secret-word secret-hot text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
-              <p className="mt-2 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
+              <p dir="auto" className="secret-word secret-hot text-danger">{lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")}</p>
+              <p className="mt-3 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
             </>
           ) : (
             <>
-              <p dir="auto" className="secret-word text-6xl font-extrabold leading-tight">{round.word}</p>
-              <p className="mt-2 text-muted">{round.category}</p>
+              <p dir="auto" className="secret-word">{round.word}</p>
+              <p className="mt-3 text-muted">{round.category}</p>
             </>
           )}
         </div>
@@ -939,7 +940,7 @@ function OnlineScreen(props: {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 pr-14">
+      <div className="flex items-center justify-between gap-2 pe-14">
         <div className="min-w-0">
           <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
           <p dir="ltr" className="truncate text-3xl font-extrabold tracking-[0.18em] text-primary">{snap.code || "······"}</p>
@@ -991,13 +992,13 @@ function OnlineScreen(props: {
             <p className="text-muted">{t(lang, "hide")}</p>
           ) : snap.role.kind === "imposter" ? (
             <>
-              <p className="text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
-              <p className="mt-1 text-sm text-muted">{t(lang, "categoryLabel")}: {snap.role.category}</p>
+              <p dir="auto" className="secret-word text-danger">{lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")}</p>
+              <p className="mt-3 text-sm text-muted">{t(lang, "categoryLabel")}: {snap.role.category}</p>
             </>
           ) : snap.role.word ? (
             <>
-              <p className="text-5xl font-extrabold leading-tight">{snap.role.word}</p>
-              <p className="mt-1 text-sm text-muted">{snap.role.category}</p>
+              <p dir="auto" className="secret-word">{snap.role.word}</p>
+              <p className="mt-3 text-sm text-muted">{snap.role.category}</p>
             </>
           ) : (
             <p className="text-muted">{t(lang, "receiving")}</p>

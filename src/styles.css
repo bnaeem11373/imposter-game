@@ -274,8 +274,7 @@
   animation: face-glow-danger 2.2s ease-in-out infinite;
 }
 .role-flip {
-  animation: role-flip 0.48s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transform-origin: center top;
+  animation: fade-up 0.35s ease both;
 }
 .clock {
   font-variant-numeric: tabular-nums;
@@ -359,13 +358,13 @@ html[lang="ar"] .look-kicker {
   text-transform: none;
 }
 .look-row {
-  animation: look-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: none;
 }
 .look-live {
   box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 .look-done {
-  filter: saturate(0.15);
+  opacity: 0.55;
 }
 .look-seal {
   animation: look-stamp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
@@ -379,15 +378,22 @@ html[lang="ar"] .look-kicker {
   to { opacity: 1; transform: none; }
 }
 .secret-word {
-  animation: secret-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
-  text-shadow: 0 0 28px color-mix(in srgb, var(--color-primary) 60%, transparent);
+  animation: fade-up 0.45s ease both;
+  font-size: clamp(2.4rem, 11vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--color-primary) 45%, transparent);
 }
 .secret-hot {
   text-shadow: 0 0 28px color-mix(in srgb, var(--color-danger) 65%, transparent);
 }
 @keyframes secret-in {
-  0% { opacity: 0; filter: blur(16px); transform: scale(1.08); }
-  100% { opacity: 1; filter: blur(0); transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-up {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes clock-pulse {
   0%, 100% { transform: scale(1); }
@@ -463,7 +469,7 @@ html[lang="ar"] .look-kicker {
   animation: reveal-boom 0.55s cubic-bezier(0.15, 0.9, 0.2, 1.25) both;
 }
 .reveal-word {
-  animation: reveal-word 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.42s both;
+  animation: fade-up 0.4s ease 0.15s both;
 }
 @keyframes reveal-flash {
   0% { opacity: 1; }
@@ -573,6 +579,83 @@ html[lang="ar"] .look-kicker {
 @keyframes pick-rise {
   0% { opacity: 0; transform: translateY(30%) scale(0.7); }
   100% { opacity: 1; transform: none; }
+}
+
+.sheet-back {
+  background: color-mix(in srgb, var(--color-bg) 94%, black);
+}
+.sheet-card {
+  max-height: calc(var(--app-h, 100svh) - 2rem);
+  overflow: auto;
+}
+
+html[lang="ur"] :is(h1, h2, .text-3xl, .text-5xl, .text-6xl, .secret-word, .reveal-title):not([dir="ltr"]):not(.clock),
+html[lang="ar"] :is(h1, h2, .text-3xl, .text-5xl, .text-6xl, .secret-word, .reveal-title):not([dir="ltr"]):not(.clock) {
+  letter-spacing: 0;
+  line-height: 2.25;
+  font-weight: 700;
+}
+html[lang="ur"] .stage-in,
+html[lang="ar"] .stage-in,
+html[lang="ur"] .secret-word,
+html[lang="ar"] .secret-word,
+html[lang="ur"] .reveal-word,
+html[lang="ar"] .reveal-word,
+html[lang="ur"] .reveal-word p,
+html[lang="ar"] .reveal-word p,
+html[lang="ur"] .role-flip,
+html[lang="ar"] .role-flip,
+html[lang="ur"] .reveal-screen,
+html[lang="ar"] .reveal-screen,
+html[lang="ur"] .reveal-title,
+html[lang="ar"] .reveal-title,
+html[lang="ur"] .pick-kicker,
+html[lang="ar"] .pick-kicker,
+html[lang="ur"] .pick-name,
+html[lang="ar"] .pick-name,
+html[lang="ur"] .pick-label,
+html[lang="ar"] .pick-label {
+  animation-name: fade-up;
+  filter: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[lang="ur"] .secret-word,
+html[lang="ar"] .secret-word {
+  font-size: clamp(2rem, 9vw, 2.7rem);
+  line-height: 2.45;
+  padding-block: 0.35rem;
+}
+html[lang="ur"] .reveal-title,
+html[lang="ar"] .reveal-title,
+html[lang="ur"] .pick-name,
+html[lang="ar"] .pick-name {
+  font-size: clamp(1.7rem, 8vw, 2.5rem);
+  line-height: 2.2;
+}
+html[lang="ur"] .look-kicker,
+html[lang="ar"] .look-kicker {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+html[lang="ur"] .sheet-card :is(h2, button, label),
+html[lang="ar"] .sheet-card :is(h2, button, label) {
+  line-height: 2.1;
+}
+html[lang="en"] .track-label,
+html[lang="en"] .reveal-title {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html[lang="ur"] .text-sm,
+html[lang="ar"] .text-sm,
+html[lang="ur"] .text-xs,
+html[lang="ar"] .text-xs,
+html[lang="ur"] .text-lg,
+html[lang="ar"] .text-lg,
+html[lang="ur"] .text-xl,
+html[lang="ar"] .text-xl {
+  line-height: 1.9;
 }
 
 @media (prefers-reduced-motion: reduce) {
