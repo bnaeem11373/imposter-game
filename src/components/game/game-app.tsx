@@ -6,7 +6,7 @@ import { assignPortraits } from "@/game/portraits";
 import { setMusicVolume, setVoiceVolume, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 
-type Step = "pass" | "seen" | "table" | "discuss" | "reveal";
+type Step = "pass" | "seen" | "cover" | "table" | "discuss" | "reveal";
 
 type LocalRound = {
   step: Step;
@@ -379,10 +379,6 @@ export function GameApp() {
     return () => clearTimeout(id);
   }, [discussEnds]);
 
-  useEffect(() => {
-    if (online.snap?.phase === "vote") setPicks([]);
-  }, [online.snap?.phase]);
-
   const min = k + 2;
   const onlineMin = k + 1;
   const faces = assignPortraits(players.map((player) => ({ key: player, name: player })));
@@ -390,6 +386,13 @@ export function GameApp() {
   const readyLocal = players.length >= min && Object.keys(map).length > 0;
   const snap = online.snap;
   const left = useLeft(local?.step === "discuss" ? local.endsAt : snap?.phase === "discuss" ? snap.discussEndsAt : null);
+
+  useEffect(() => {
+    if (!snap) return;
+    if (snap.phase === "vote") setPicks([]);
+    if (snap.phase === "discuss" || snap.phase === "vote") setHideRole(true);
+    if (snap.phase === "roles" || snap.phase === "lobby") setHideRole(false);
+  }, [snap?.phase]);
 
   function changeLang(next: Lang) {
     setLang(next);
@@ -792,15 +795,24 @@ function LocalScreen({
           )}
         </div>
         <Btn onClick={() => {
-          if (!last) {
-            patch({ step: "pass", index: round.index + 1 });
-            return;
-          }
-          const first = round.players[Math.floor(Math.random() * round.players.length)] ?? name;
-          patch({ step: "table", first });
+          if (!last) patch({ step: "pass", index: round.index + 1 });
+          else patch({ step: "cover" });
         }}>
-          {last ? t(lang, "startGame") : t(lang, "nextPlayer")}
+          {last ? t(lang, "hide") : t(lang, "nextPlayer")}
         </Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "cover") {
+    return (
+      <section key="cover" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        <p className="text-3xl font-extrabold text-primary">{t(lang, "wordHidden")}</p>
+        <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
+        <Btn onClick={() => {
+          const first = round.players[Math.floor(Math.random() * round.players.length)] ?? "";
+          patch({ step: "table", first });
+        }}>{t(lang, "startGame")}</Btn>
       </section>
     );
   }
