@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Imposter">
+  <rect width="32" height="32" rx="7" fill="#071422"/>
+  <rect x="5" y="11" width="22" height="11" rx="5.5" fill="#38bdf8"/>
+  <path d="M11 7.5 L21 24.5" fill="none" stroke="#f07178" stroke-width="4" stroke-linecap="round"/>
+</svg>
