@@ -127,7 +127,7 @@ function Btn({
     danger: "bg-danger text-bg",
   };
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-11 w-full rounded-card px-4 text-base font-semibold transition active:scale-95 disabled:opacity-40 ${tones[tone]}`}>
+    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-14 w-full rounded-card px-4 text-lg font-semibold transition active:scale-95 disabled:opacity-40 ${tones[tone]}`}>
       {children}
     </button>
   );
@@ -483,7 +483,7 @@ export function GameApp() {
           </span>
           <h1 className="splash-word" dir="ltr">
             {"IMPOSTER".split("").map((letter, index) => (
-              <span key={index}>{letter}</span>
+              <span key={index} style={{ ["--i" as string]: index }}>{letter}</span>
             ))}
           </h1>
           <p className="splash-tag">FIND THE FAKE</p>
@@ -494,18 +494,18 @@ export function GameApp() {
       )}
 
       {!local && !(snap && snap.status !== "error") && (
-        <>
-          <header className="mb-4 pr-14">
-            <h1 className="text-2xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <header className="mb-3 pr-14">
+            <h1 className="text-4xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
-          <div className="mb-4 grid grid-cols-2 gap-2">
-            <button type="button" className={`min-h-11 rounded-card ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
-            <button type="button" className={`min-h-11 rounded-card ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <button type="button" className={`min-h-14 rounded-card text-lg font-semibold ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
+            <button type="button" className={`min-h-14 rounded-card text-lg font-semibold ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
           </div>
 
           {mode === "local" ? (
-            <section className="flex flex-col gap-3">
+            <section className="flex flex-1 flex-col justify-evenly gap-4 py-2">
               <p className="text-xs tracking-widest text-muted">{players.length} {t(lang, "players")}</p>
               <div className="flex flex-wrap gap-2">
                 {players.map((player) => (
@@ -528,7 +528,7 @@ export function GameApp() {
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
             </section>
           ) : (
-            <section className="flex flex-col gap-3">
+            <section className="flex flex-1 flex-col justify-evenly gap-4 py-2">
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
               {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
               <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
@@ -542,11 +542,11 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="mt-6 flex flex-col gap-2">
+          <div className="mt-4 flex flex-col gap-2">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
             {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
-        </>
+        </div>
       )}
 
       {local && <LocalScreen lang={lang} round={local} setRound={setLocal} left={left} seconds={seconds} onHome={() => setLocal(null)} />}
@@ -770,8 +770,8 @@ function LocalScreen({
             <AlienFace src={faces.get(name) ?? ""} className="face-glow size-36 rounded-full border-2 border-primary" />
           </span>
         </span>
-        <h2 className="text-2xl font-bold text-primary">{t(lang, "passTo")}</h2>
-        <p className="text-3xl font-bold">{name}</p>
+        <h2 className="text-3xl font-bold text-primary">{t(lang, "passTo")}</h2>
+        <p className="text-5xl font-extrabold">{name}</p>
         <Btn onClick={() => patch({ step: "seen" })}>{t(lang, "reveal")}</Btn>
       </section>
     );
@@ -784,12 +784,12 @@ function LocalScreen({
         <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
           {imp ? (
             <>
-              <p className="text-3xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
+              <p className="text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
               <p className="mt-2 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
             </>
           ) : (
             <>
-              <p className="text-4xl font-bold">{round.word}</p>
+              <p className="text-6xl font-extrabold leading-tight">{round.word}</p>
               <p className="mt-2 text-muted">{round.category}</p>
             </>
           )}
@@ -807,7 +807,7 @@ function LocalScreen({
   if (round.step === "cover") {
     return (
       <section key="cover" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-3xl font-extrabold text-primary">{t(lang, "wordHidden")}</p>
+        <p className="text-5xl font-extrabold text-primary">{t(lang, "wordHidden")}</p>
         <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
         <Btn onClick={() => {
           const first = round.players[Math.floor(Math.random() * round.players.length)] ?? "";
@@ -829,7 +829,7 @@ function LocalScreen({
     return (
       <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <p className="text-sm text-muted">{round.first} · {t(lang, "speaksFirst")}</p>
-        <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
+        <h2 className="text-3xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
         <Btn onClick={() => patch({ step: "reveal", endsAt: null })}>{t(lang, "revealNow")}</Btn>
@@ -884,11 +884,11 @@ function OnlineScreen(props: {
   const showCall = snap.phase === "discuss" && !!firstSeat && seenCall !== firstSeat.id;
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex min-h-0 flex-1 flex-col justify-between gap-4">
       <div className="flex items-center justify-between gap-2 pr-14">
         <div className="min-w-0">
           <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
-          <p dir="ltr" className="truncate text-xl font-extrabold tracking-[0.18em] text-primary">{snap.code || "······"}</p>
+          <p dir="ltr" className="truncate text-3xl font-extrabold tracking-[0.18em] text-primary">{snap.code || "······"}</p>
         </div>
         <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
@@ -937,12 +937,12 @@ function OnlineScreen(props: {
             <p className="text-muted">{t(lang, "hide")}</p>
           ) : snap.role.kind === "imposter" ? (
             <>
-              <p className="text-3xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
+              <p className="text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
               <p className="mt-1 text-sm text-muted">{t(lang, "categoryLabel")}: {snap.role.category}</p>
             </>
           ) : snap.role.word ? (
             <>
-              <p className="text-4xl font-bold">{snap.role.word}</p>
+              <p className="text-5xl font-extrabold leading-tight">{snap.role.word}</p>
               <p className="mt-1 text-sm text-muted">{snap.role.category}</p>
             </>
           ) : (
@@ -973,7 +973,7 @@ function OnlineScreen(props: {
               <span className="text-muted">{t(lang, "speaksFirst")}</span>
             </p>
           )}
-          <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
+          <h2 className="text-3xl font-bold text-primary">{t(lang, "discussion")}</h2>
           <p className={`clock my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(props.left)}</p>
           <p className="mb-3 text-sm text-muted">{t(lang, "discussHint")}</p>
           {snap.isHost && <Btn onClick={props.onSkip}>{t(lang, "skipVote")}</Btn>}

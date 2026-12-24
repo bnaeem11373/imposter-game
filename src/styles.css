@@ -146,18 +146,35 @@
 .splash-word {
   display: flex;
   margin: 0;
-  font-size: clamp(1.85rem, 8.6vw, 3rem);
-  font-weight: 800;
+  font-size: clamp(2.6rem, 13vw, 4.4rem);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.16em;
-  animation: splash-in 0.8s ease 0.35s both;
+  letter-spacing: 0.18em;
 }
 .splash-word span {
   display: inline-block;
-  background: linear-gradient(180deg, var(--color-fg) 20%, var(--color-primary));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 10%, rgba(186, 230, 253, 0.55) 48%, rgba(125, 211, 252, 0.18));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 12px rgba(186, 230, 253, 0.75));
+  animation-name: ghost-letter, ghost-flicker;
+  animation-duration: 0.9s, 3.4s;
+  animation-timing-function: ease, ease-in-out;
+  animation-fill-mode: both, none;
+  animation-iteration-count: 1, infinite;
+  animation-delay: calc(var(--i) * 0.07s), calc(1s + var(--i) * 0.08s);
+}
+@keyframes ghost-letter {
+  from { opacity: 0; filter: blur(10px) drop-shadow(0 0 12px rgba(186, 230, 253, 0.4)); transform: translateY(12px); }
+  to { opacity: 0.92; filter: blur(0) drop-shadow(0 0 12px rgba(186, 230, 253, 0.75)); transform: none; }
+}
+@keyframes ghost-flicker {
+  0%, 100% { opacity: 0.78; }
+  18% { opacity: 1; }
+  41% { opacity: 0.42; }
+  52% { opacity: 0.9; }
+  73% { opacity: 0.55; }
 }
 .splash-tag {
   font-size: 0.72rem;
