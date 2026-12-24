@@ -119,7 +119,7 @@ function AlienFace({ src, className }: { src: string; className: string }) {
   return <img src={src} alt="" className={`object-cover ${className}`} />;
 }
 
-function Tile({ seat, self, youLabel, portrait }: { seat: Seat; self: boolean; youLabel: string; portrait: string }) {
+function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -129,11 +129,11 @@ function Tile({ seat, self, youLabel, portrait }: { seat: Seat; self: boolean; y
   }, [seat.stream]);
   const show = Boolean(seat.stream) && seat.cam;
   return (
-    <div className="relative aspect-square overflow-hidden rounded-card border border-line bg-bg">
+    <div className="tile-in relative aspect-square overflow-hidden rounded-card border border-line bg-bg" style={{ animationDelay: `${delay * 60}ms` }}>
       <video ref={ref} autoPlay playsInline muted={self} className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
       {!show && <AlienFace src={portrait} className="size-full" />}
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
-      {seat.ready && <span className="absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
+      {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
     </div>
   );
@@ -143,8 +143,8 @@ function TallyList({ rows, accused, faces }: { rows: { name: string; votes: numb
   const max = Math.max(1, ...rows.map((r) => r.votes));
   return (
     <ul className="mt-4 flex flex-col gap-2">
-      {rows.map((row) => (
-        <li key={row.id}>
+      {rows.map((row, index) => (
+        <li key={row.id} className="pop-in" style={{ animationDelay: `${index * 70}ms` }}>
           <div className="mb-1 flex items-center justify-between gap-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
               {faces.get(row.id) && <AlienFace src={faces.get(row.id)!} className="size-7 rounded-full" />}
@@ -153,7 +153,7 @@ function TallyList({ rows, accused, faces }: { rows: { name: string; votes: numb
             <span className="text-muted">{row.votes}</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-bg">
-            <div className={`h-full ${accused.includes(row.id) ? "bg-danger" : "bg-primary"}`} style={{ width: `${(row.votes / max) * 100}%` }} />
+            <div className={`bar-grow h-full ${accused.includes(row.id) ? "bg-danger" : "bg-primary"}`} style={{ width: `${(row.votes / max) * 100}%`, animationDelay: `${index * 70}ms` }} />
           </div>
         </li>
       ))}
@@ -336,7 +336,7 @@ export function GameApp() {
               <p className="text-xs tracking-widest text-muted">{players.length} {t(lang, "players")}</p>
               <div className="flex flex-wrap gap-2">
                 {players.map((player) => (
-                  <span key={player} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
+                  <span key={player} className="chip-in flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
                     <AlienFace src={faces.get(player) ?? ""} className="size-7 rounded-full" />
                     {player}
                     <button type="button" aria-label={t(lang, "remove")} className="grid size-9 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p !== player))}>
@@ -461,8 +461,12 @@ function LocalScreen({
 
   if (round.step === "pass") {
     return (
-      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
-        <AlienFace src={faces.get(name) ?? ""} className="size-36 rounded-full border-2 border-primary" />
+      <section key={`pass-${name}`} className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <span className="pop-in">
+          <span className="float-face inline-block">
+            <AlienFace src={faces.get(name) ?? ""} className="face-glow size-36 rounded-full border-2 border-primary" />
+          </span>
+        </span>
         <h2 className="text-2xl font-bold text-primary">{t(lang, "passTo")}</h2>
         <p className="text-3xl font-bold">{name}</p>
         <Btn onClick={() => patch({ step: "seen" })}>{t(lang, "reveal")}</Btn>
@@ -473,8 +477,8 @@ function LocalScreen({
   if (round.step === "seen") {
     const last = round.index >= round.players.length - 1;
     return (
-      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
-        <div className="w-full rounded-card border border-line bg-surface p-8">
+      <section key={`seen-${name}`} className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
           {imp ? (
             <>
               <p className="text-3xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
@@ -496,7 +500,7 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key="table" className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
         <h2 className="text-3xl font-extrabold text-primary">{t(lang, "startGame")}</h2>
         <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
@@ -506,9 +510,9 @@ function LocalScreen({
 
   if (round.step === "discuss") {
     return (
-      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key="discuss" className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
         <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
-        <p className={`text-6xl font-extrabold ${left <= 10_000 ? "text-danger" : "text-primary"}`}>{clock(left)}</p>
+        <p className={`text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
         <Btn onClick={() => patch({ step: "reveal", endsAt: null })}>{t(lang, "revealNow")}</Btn>
       </section>
@@ -516,13 +520,13 @@ function LocalScreen({
   }
 
   return (
-    <section className="pt-6">
+    <section key="reveal" className="stage-in pt-6">
       <h2 className="text-center text-3xl font-extrabold text-primary">{t(lang, "revealTitle")}</h2>
       <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
-        {round.imposters.map((imposter) => (
-          <span key={imposter} className="flex flex-col items-center gap-1">
-            <AlienFace src={faces.get(imposter) ?? ""} className="size-16 rounded-full border-2 border-danger" />
+        {round.imposters.map((imposter, index) => (
+          <span key={imposter} className="pop-in flex flex-col items-center gap-1" style={{ animationDelay: `${index * 90}ms` }}>
+            <AlienFace src={faces.get(imposter) ?? ""} className="face-glow-danger size-16 rounded-full border-2 border-danger" />
             <span className="text-sm font-semibold">{imposter}</span>
           </span>
         ))}
@@ -582,8 +586,8 @@ function OnlineScreen(props: {
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
       <div className="grid grid-cols-2 gap-2">
-        {snap.seats.map((seat) => (
-          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} />
+        {snap.seats.map((seat, index) => (
+          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} delay={index} />
         ))}
       </div>
 
@@ -613,7 +617,7 @@ function OnlineScreen(props: {
       {snap.status === "in-room" && snap.phase === "lobby" && !snap.isHost && <p className="text-center text-sm text-muted">{t(lang, "hostPicks")}</p>}
 
       {snap.role && snap.phase !== "results" && snap.phase !== "lobby" && (
-        <div className="rounded-card border border-line bg-surface p-5 text-center">
+        <div key={snap.role.kind} className="role-flip rounded-card border border-line bg-surface p-5 text-center">
           {props.hideRole ? (
             <p className="text-muted">{t(lang, "hide")}</p>
           ) : snap.role.kind === "imposter" ? (
@@ -645,16 +649,16 @@ function OnlineScreen(props: {
       )}
 
       {snap.phase === "discuss" && (
-        <div className="text-center">
+        <div key="discuss" className="stage-in text-center">
           <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
-          <p className={`my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "text-danger" : "text-primary"}`}>{clock(props.left)}</p>
+          <p className={`my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(props.left)}</p>
           <p className="mb-3 text-sm text-muted">{t(lang, "discussHint")}</p>
           {snap.isHost && <Btn onClick={props.onSkip}>{t(lang, "skipVote")}</Btn>}
         </div>
       )}
 
       {snap.phase === "vote" && !snap.myVote && (
-        <div className="flex flex-col gap-2">
+        <div key="vote" className="stage-in flex flex-col gap-2">
           <h2 className="text-center text-xl font-bold text-primary">{t(lang, "who")}</h2>
           <p className="text-center text-sm text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
           {snap.seats.map((seat) => {
@@ -717,14 +721,14 @@ function ResultBlock({
   onAgain?: () => void;
 }) {
   return (
-    <section className="pt-6">
+    <section className="stage-in pt-6">
       <h2 className={`text-center text-3xl font-extrabold ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
       {inconclusive && <p className="mt-2 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
       <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
-        {imposterNames.map((imposter) => (
-          <span key={imposter.name} className="flex flex-col items-center gap-1">
-            {imposter.src && <AlienFace src={imposter.src} className="size-16 rounded-full border-2 border-danger" />}
+        {imposterNames.map((imposter, index) => (
+          <span key={imposter.name} className="pop-in flex flex-col items-center gap-1" style={{ animationDelay: `${index * 90}ms` }}>
+            {imposter.src && <AlienFace src={imposter.src} className="face-glow-danger size-16 rounded-full border-2 border-danger" />}
             <span className="text-sm font-semibold">{imposter.name}</span>
           </span>
         ))}
