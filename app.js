@@ -1,4 +1,4 @@
-// Imposter Game — short codes via keyval.org
+// Imposter Game
 const CATEGORIES = {
   Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'],
   Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'],
@@ -8,8 +8,6 @@ const CATEGORIES = {
   Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers']
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
-const KV = 'https://api.keyval.org';
-const PRE = 'imposter-room-';
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
 let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
@@ -101,22 +99,21 @@ function genCode() {
   return s;
 }
 async function saveCode(code, peerId) {
-  for (let i = 0; i < 3; i++) {
-    try {
-      const r = await fetch(KV + '/set/' + PRE + code + '/' + encodeURIComponent(peerId));
-      const j = await r.json();
-      if (j.status === 'SUCCESS') return true;
-    } catch (e) {}
-    await new Promise(r => setTimeout(r, 400));
-  }
-  return false;
+  const url = 'https://api.keyval.org/set/imposter-' + code + '/' + peerId;
+  try {
+    const r = await fetch(url);
+    const j = await r.json();
+    console.log('SAVE', code, j);
+    return j.status === 'SUCCESS';
+  } catch (e) { console.error('SAVE ERR', e); return false; }
 }
 async function getCode(code) {
   try {
-    const r = await fetch(KV + '/get/' + PRE + code);
+    const r = await fetch('https://api.keyval.org/get/imposter-' + code);
     const j = await r.json();
+    console.log('GET', code, j);
     return j.val || null;
-  } catch (e) { return null; }
+  } catch (e) { console.error('GET ERR', e); return null; }
 }
 
 function makeAlien(seed) {
@@ -176,8 +173,8 @@ $('createOnline').onclick = () => {
   peer.on('open', async id => {
     fullPeerId = id;
     roomCode = genCode();
-    const ok = await saveCode(roomCode, id);
-    if (!ok) return alert('Could not create room code. Try again.');
+    const saved = await saveCode(roomCode, id);
+    if (!saved) { alert('Failed to create room. Please try again.'); return; }
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
@@ -194,7 +191,7 @@ $('joinOnline').onclick = async () => {
   let target = input;
   if (input.length === 6) {
     target = await getCode(input);
-    if (!target) return alert('Room not found. Make sure the host is still in the room and the code is correct.');
+    if (!target) return alert('Room "' + input + '" not found. Host must stay in the room.');
   }
   peer = new Peer();
   peer.on('open', id => {
@@ -206,7 +203,7 @@ $('joinOnline').onclick = async () => {
       roomCode = input.length === 6 ? input : 'JOINED';
       showOnline();
     });
-    conn.on('error', () => alert('Could not connect. The host may have left the room.'));
+    conn.on('error', e => alert('Connection failed. Host may have left.'));
     peer.on('call', handleCall);
   });
 };
@@ -219,7 +216,7 @@ function showOnline() {
 }
 $('copyLink').onclick = () => {
   navigator.clipboard.writeText(roomCode);
-  alert('Code copied: ' + roomCode);
+  alert('Copied: ' + roomCode);
 };
 $('leaveBtn').onclick = () => location.reload();
 function showRole(role, word, cat) {
