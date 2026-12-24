@@ -22,6 +22,14 @@ function t(key) { return LANG[lang][key] || key; }
 function getCats() { return LANG[lang].cats; }
 function isRTL() { return lang === 'ur' || lang === 'ar'; }
 
+window.setLang = function(newLang) {
+  lang = newLang;
+  localStorage.setItem('imposterLang', lang);
+  selectedCategories = Object.keys(getCats());
+  applyLang();
+  renderPlayers();
+};
+
 function init() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   setTimeout(() => { $('intro').style.display = 'none'; $('app').classList.remove('hidden'); }, 2800);
@@ -29,9 +37,6 @@ function init() {
   $('rulesBtn').onclick = () => $('rulesModal').classList.remove('hidden');
   $('closeRules').onclick = () => $('rulesModal').classList.add('hidden');
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
-  $('langEn').onclick = () => setLang('en');
-  $('langUr').onclick = () => setLang('ur');
-  $('langAr').onclick = () => setLang('ar');
   const saved = localStorage.getItem('imposterName');
   if (saved) $('onlineName').value = saved;
   $('newPlayer').addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
@@ -41,18 +46,13 @@ function init() {
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
 
-function setLang(newLang) {
-  lang = newLang;
-  localStorage.setItem('imposterLang', lang);
-  selectedCategories = Object.keys(getCats());
-  applyLang();
-  renderPlayers();
-}
 function applyLang() {
   document.body.dir = isRTL() ? 'rtl' : 'ltr';
   document.documentElement.lang = lang;
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-  $('lang' + lang.charAt(0).toUpperCase() + lang.slice(1)).classList.add('active');
+  const btnId = 'lang' + lang.charAt(0).toUpperCase() + lang.slice(1);
+  const btn = $(btnId);
+  if (btn) btn.classList.add('active');
   $('tabLocal').textContent = t('onePhone');
   $('tabOnline').textContent = t('online');
   $('newPlayer').placeholder = t('addPlayer');
