@@ -7,8 +7,13 @@ const LANG = {
   ur: {
     title: 'امپوسٹر', onePhone: 'ایک فون', online: 'آن لائن', addPlayer: 'کھلاڑی شامل کریں', imposters: 'امپوسٹر', categories: 'زمرے', select: 'چنیں', discuss: 'بحث', startGame: 'کھیل شروع', howToPlay: 'کھیلنے کا طریقہ', addHome: 'ہوم سکرین پر لگائیں', yourName: 'آپ کا نام', createRoom: 'کمرہ بنائیں', or: 'یا', roomCode: 'کمرہ کوڈ', joinRoom: 'کمرے میں شامل ہوں', passPhone: 'فون دیں', passTo: 'دیں', reveal: 'دکھنے کے لیے دبائیں', nextPlayer: 'اگلا کھلاڑی', startDiscuss: 'بحث شروع', discussion: 'بحث', skipVote: 'ووٹ پر جائیں', vote: 'ووٹ', whoImposter: 'امپوسٹر کون ہے؟', seeResults: 'نتیجہ دیکھیں', playAgain: 'دوبارہ کھیلیں', crewWins: 'کرو جیت گئی!', imposterWins: 'امپوسٹر جیت گیا!', waiting: 'کھیل شروع ہونے کا انتظار...', ready: 'تیار', start: 'کھیل شروع', copy: 'کاپی', micOff: 'مائیک بند', micOn: 'مائیک چالو', camOff: 'کیمرا بند', camOn: 'کیمرا چالو', leave: 'چھوڑیں', darker: 'اندھیرا', players: 'کھلاڑی',
     cats: { 'جانور': ['کتا','بلی','شیر','چیتہ','ہاتھی','زرافہ','زیبرا','بندر','ریچھ','بھےڑیا','لومڑی','ہرن','خرگوش','گھوڑا','گائے','سور','بھیڑ','بکری','کینگرو','پنگون','ڈالفن','شارک','وہیل','عقاب','الو','طوطا','سانپ','مگرمچ','کچھوا','میڑک','پانڈا','کوالا'], 'کھانا': ['پیٹزا','برگر','سوشی','پاستا','ٹاکو','سٹیک','سلاد','آئس کریم','چاکلیٹ','سیب','کیلا','قہوہ','کیک','سینڈوچ','ہاٹ ڈاگ','فرنچ فرائیز','نوڈلز','چاول','روٹی','پنیر','انڈہ','بیکن','پین کیک','وافل','ڈونٹ','کوکی'], 'چیزیں': ['فون','لیپ ٹاپ','کتاب','کرسی','میز','گاڑی','گھڑی','بوتل','لیمپ','بیگ','کیمرا','ہیڈفون','چابی','چھتری','آئینہ','گھڑی','قلم','پنسل','نوٹ بک','بیگ','بٹوہ','عینک','جوتے','جاکٹ','ٹوپی'], 'جگہیں': ['بیچ','پہاڑ','جنگل','شہر','ریگستاں','جزیرہ','جھیل','دریا','پارک','عجائب گھر','ایرپورٹ','ہسپتال','سکول','لائبریری','ریسٹورنٹ','کیفے','مال','سٹیڈیم','تھیٹر','سینما','چڑیا گھر','کواریم'], 'کھیل': ['فٹبال','باسکٹ بال','ٹینس','بیس بال','فٹبال','گالف','تیراکی','دوڑ','سائیکل','باکسنگ','کشتی','سکینگ','سنو بورڈ','سرفنگ','سکیٹ بورڈ','والی بال','ہاکی','کرکٹ','رگبی','بیڈمنٹن'], 'فلمیں': ['سٹار وارز','ہیری پاٹر','لارڈ آف دی رنگز','میٹرکس','انسپشن','ٹائٹینک','اویٹار','جراسک پارک','لائن کنگ','فروزن','ٹائی سٹوری','فانڈنگ نیمو','شرک','سپائیڈر مین','بیٹ مین','سوپر مین','آئرن مین','اوینجرز'] }
+  },
+  ar: {
+    title: 'المتسلل', onePhone: 'هاتف واحد', online: 'عبر الإنترنت', addPlayer: 'أضف لاعب', imposters: 'متسلل', categories: 'الفئات', select: 'اختر', discuss: 'نقاش', startGame: 'ابدأ اللعبة', howToPlay: 'كيفية اللعب', addHome: 'أضف للشاشة', yourName: 'اسمك', createRoom: 'إنشاء غرفة', or: 'أو', roomCode: 'رمز الغرفة', joinRoom: 'انضم للغرفة', passPhone: 'مرر الهاتف', passTo: 'مرر إلى', reveal: 'اضغط للكشف', nextPlayer: 'اللاعب التالي', startDiscuss: 'ابدأ النقاش', discussion: 'نقاش', skipVote: 'انتقل للتصويت', vote: 'تصويت', whoImposter: 'من هو المتسلل؟', seeResults: 'عرض النتائج', playAgain: 'العب مجددا', crewWins: 'الفريق فاز!', imposterWins: 'المتسلل فاز!', waiting: 'في انتظار بدء اللعبة...', ready: 'جاهز', start: 'ابدأ اللعبة', copy: 'نسخ', micOff: 'المايك مغلق', micOn: 'المايك مفتوح', camOff: 'الكاميرا مغلقة', camOn: 'الكاميرا مفتوحة', leave: 'مغادرة', darker: 'أغمق', players: 'لاعبين',
+    cats: { 'حيوانات': ['كلب','قطة','أسد','نمر','فيل','زرافة','حمار وحشي','قرد','دب','ذئب','ثعلب','غزال','أرنب','حصان','بقرة','خنزير','خروف','ماعز','كنغر','بطريق','دلفين','قرش','حوت','نسر','بومة','ببغاء','ثعبان','تمساح','سلحفاة','ضفدع','باندا','كوالا'], 'طعام': ['بيتزا','برغر','سوشي','مكرونة','تاكو','ستيك','سلطة','آيس كريم','شوكولاتة','تفاح','موز','قهوة','كعكة','ساندويش','هوت دوغ','بطاطس مقلية','نودلز','أرز','خبز','جبن','بيضة','بيكون','بانكيك','وافل','دونت','كوكيز'], 'أشياء': ['هاتف','لابتوب','كتاب','كرسي','طاولة','سيارة','ساعة','زجاجة','مصباح','حقيبة','كاميرا','سماعات','مفتاح','مظلة','مرآة','ساعة','قلم','قلم رصاص','دفتر','حقيبة ظهر','محفظة','نظارات','حذاء','سترة','قبعة'], 'أماكن': ['شاطئ','جبل','غابة','مدينة','صحراء','جزيرة','بحيرة','نهر','حديقة','متحف','مطار','مستشفى','مدرسة','مكتبة','مطعم','مقهى','مول','ملعب','مسرح','سينما','حديقة حيوان','حوض أسماك'], 'رياضة': ['كرة قدم','كرة سلة','تنس','بيسبول','كرة قدم أمريكية','جولف','سباحة','جري','دراجة','ملاكمة','مصارعة','تزلج','تزحلق','ركوب الأمواج','تزلج على الألواح','كرة طائرة','هوكي','كريكت','رغبي','بدمنتون'], 'أفلام': ['حرب النجوم','هاري بوتر','سيد الخواتم','المصفوفة','البداية','تايتانك','أفاتار','جوراسك بارك','الأسد الملك','المتجمدة','حكاية لعبة','البحث عن نيمو','شرك','الرجل العنكبوت','باتمان','سوبرمان','الرجل الحديدي','المنتقمون'] }
   }
 };
+const LANGS = ['en', 'ur', 'ar'];
 let lang = localStorage.getItem('imposterLang') || 'en';
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = [], impostersCount = 1, discussTime = 120;
@@ -16,11 +21,12 @@ let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myNa
 const $ = id => document.getElementById(id);
 function t(key) { return LANG[lang][key] || key; }
 function getCats() { return LANG[lang].cats; }
+function isRTL() { return lang === 'ur' || lang === 'ar'; }
 
 function init() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   setTimeout(() => { $('intro').style.display = 'none'; $('app').classList.remove('hidden'); }, 2800);
-  $('installBtn').onclick = () => deferredPrompt ? (deferredPrompt.prompt(), deferredPrompt = null) : alert(lang === 'ur' ? 'براؤزر مینیو سے ہوم سکرین پر لگائیں' : 'Use browser menu to Add to Home Screen');
+  $('installBtn').onclick = () => deferredPrompt ? (deferredPrompt.prompt(), deferredPrompt = null) : alert(isRTL() ? (lang === 'ar' ? 'استخدم قائمة المتصفح للإضافة' : 'براؤزر مینیو سے ہوم سکرین پر لگائیں') : 'Use browser menu to Add to Home Screen');
   $('rulesBtn').onclick = () => $('rulesModal').classList.remove('hidden');
   $('closeRules').onclick = () => $('rulesModal').classList.add('hidden');
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
@@ -35,16 +41,18 @@ let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
 
 function toggleLang() {
-  lang = lang === 'en' ? 'ur' : 'en';
+  const idx = LANGS.indexOf(lang);
+  lang = LANGS[(idx + 1) % LANGS.length];
   localStorage.setItem('imposterLang', lang);
   selectedCategories = Object.keys(getCats());
   applyLang();
   renderPlayers();
 }
 function applyLang() {
-  document.body.dir = lang === 'ur' ? 'rtl' : 'ltr';
+  document.body.dir = isRTL() ? 'rtl' : 'ltr';
   document.documentElement.lang = lang;
-  $('langBtn').textContent = lang === 'en' ? 'اردو' : 'EN';
+  const langLabels = { en: 'اردو', ur: 'عربي', ar: 'EN' };
+  $('langBtn').textContent = langLabels[lang];
   $('themeBtn').innerHTML = '🌙 ' + t('darker');
   $('tabLocal').textContent = t('onePhone');
   $('tabOnline').textContent = t('online');
@@ -104,7 +112,7 @@ function renderCategories() { $('categoryList').innerHTML = Object.keys(getCats(
 function toggleCategory(c) { selectedCategories = selectedCategories.includes(c) ? selectedCategories.filter(x => x !== c) : [...selectedCategories, c]; renderCategories(); }
 
 $('startLocal').onclick = () => {
-  if (players.length < 3) return alert(lang === 'ur' ? 'کم از کم 3 کھلاڑی چاہیں' : 'Need at least 3 players');
+  if (players.length < 3) return alert(lang === 'ar' ? 'يحتاج 3 لاعبين على الأقل' : lang === 'ur' ? 'کم از کم 3 کھلاڑی چاہیں' : 'Need at least 3 players');
   const cats = getCats();
   const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
   const word = cats[cat][Math.floor(Math.random() * cats[cat].length)];
@@ -202,7 +210,7 @@ async function startStream() {
     stream.getAudioTracks().forEach(t => t.enabled = micOn);
     updateCam();
     sendStream();
-  } catch (e) { alert(lang === 'ur' ? 'کیمرا/مائیک رد' : 'Camera/mic denied'); }
+  } catch (e) { alert(lang === 'ar' ? 'تم رفض الكاميرا/المايك' : lang === 'ur' ? 'کیمرا/مائیک رد' : 'Camera/mic denied'); }
 }
 $('micBtn').onclick = async () => {
   micOn = !micOn;
@@ -250,7 +258,7 @@ function onCall(call) {
 function updateStart() { $('startGameBtn').classList.toggle('hidden', !(isHost && roster.length >= 2)); }
 
 $('createOnline').onclick = () => {
-  myName = $('onlineName').value.trim() || (lang === 'ur' ? 'ہوسٹ' : 'Host');
+  myName = $('onlineName').value.trim() || (lang === 'ar' ? 'المضيف' : lang === 'ur' ? 'ہوسٹ' : 'Host');
   localStorage.setItem('imposterName', myName);
   roomCode = genCode();
   peer = new Peer(roomCode);
@@ -259,13 +267,13 @@ $('createOnline').onclick = () => {
     showOnline(); slot(id, myName);
     peer.on('connection', onConn); peer.on('call', onCall); updateStart();
   });
-  peer.on('error', () => alert(lang === 'ur' ? 'کمرہ نہیں بن سکا' : 'Could not create room'));
+  peer.on('error', () => alert(lang === 'ar' ? 'لم يتم إنشاء الغرفة' : lang === 'ur' ? 'کمرہ نہیں بن سکا' : 'Could not create room'));
 };
 $('joinOnline').onclick = () => {
-  myName = $('onlineName').value.trim() || (lang === 'ur' ? 'کھلاڑی' : 'Player');
+  myName = $('onlineName').value.trim() || (lang === 'ar' ? 'لاعب' : lang === 'ur' ? 'کھلاڑی' : 'Player');
   localStorage.setItem('imposterName', myName);
   const code = $('joinCode').value.trim().toLowerCase();
-  if (!code) return alert(lang === 'ur' ? 'کمرہ کوڈ درج کریں' : 'Enter room code');
+  if (!code) return alert(lang === 'ar' ? 'أدخل رمز الغرفة' : lang === 'ur' ? 'کمرہ کوڈ درج کریں' : 'Enter room code');
   peer = new Peer();
   peer.on('open', id => {
     names[id] = myName;
@@ -276,7 +284,7 @@ $('joinOnline').onclick = () => {
       if (d.type === 'welcome') { setName(code, d.name); if (!document.getElementById('s-' + code)) slot(code, d.name); }
       if (d.type === 'role') { showRole(d.role, d.word, d.category); $('readyBtn').classList.remove('hidden'); }
     });
-    conn.on('error', () => alert(lang === 'ur' ? 'شامل نہیں ہو سکے' : 'Could not join'));
+    conn.on('error', () => alert(lang === 'ar' ? 'لم يتم الانضمام' : lang === 'ur' ? 'شامل نہیں ہو سکے' : 'Could not join'));
     peer.on('call', onCall);
   });
 };
