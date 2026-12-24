@@ -12,6 +12,7 @@ type LocalRound = {
   step: Step;
   players: string[];
   index: number;
+  seen: string[];
   category: string;
   word: string;
   imposters: string[];
@@ -445,6 +446,7 @@ export function GameApp() {
       step: "pass",
       players: [...players],
       index: 0,
+      seen: [],
       category: round.category,
       word: round.word,
       imposters: round.imposterIds,
@@ -793,22 +795,40 @@ function LocalScreen({
   const patch = (next: Partial<LocalRound>) => setRound({ ...round, ...next });
 
   if (round.step === "pass") {
+    const looked = new Set(round.seen);
+    const allSeen = round.players.every((player) => looked.has(player));
     return (
-      <section key={`pass-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <span className="pop-in">
-          <span className="float-face inline-block">
-            <AlienFace src={faces.get(name) ?? ""} className="face-glow size-36 rounded-full border-2 border-primary" />
-          </span>
-        </span>
-        <h2 className="text-3xl font-bold text-primary">{t(lang, "passTo")}</h2>
-        <p className="text-5xl font-extrabold">{name}</p>
-        <Btn onClick={() => patch({ step: "seen" })}>{t(lang, "reveal")}</Btn>
+      <section className="stage-in flex min-h-0 flex-1 flex-col gap-3">
+        <h2 className="text-2xl font-bold text-primary">{t(lang, "tapName")}</h2>
+        <div className="flex flex-col gap-2">
+          {round.players.map((player, index) => {
+            const done = looked.has(player);
+            return (
+              <button
+                key={player}
+                type="button"
+                disabled={done}
+                onClick={() => patch({ step: "seen", index })}
+                className={`flex min-h-16 items-center gap-3 rounded-card border px-3 text-start ${done ? "border-line bg-surface/50 text-muted" : "border-line bg-surface"}`}
+              >
+                <AlienFace src={faces.get(player) ?? ""} className={`size-12 rounded-full border-2 ${done ? "border-line opacity-50" : "border-primary"}`} />
+                <span dir="auto" className="min-w-0 flex-1 truncate text-xl font-bold">{player}</span>
+                {done ? <Check className="size-5 shrink-0 text-good" /> : null}
+              </button>
+            );
+          })}
+        </div>
+        {allSeen ? (
+          <Btn onClick={() => {
+            const first = round.players[Math.floor(Math.random() * round.players.length)] ?? "";
+            patch({ step: "table", first });
+          }}>{t(lang, "startGame")}</Btn>
+        ) : null}
       </section>
     );
   }
 
   if (round.step === "seen") {
-    const last = round.index >= round.players.length - 1;
     return (
       <section key={`seen-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
@@ -825,11 +845,9 @@ function LocalScreen({
           )}
         </div>
         <Btn onClick={() => {
-          if (!last) patch({ step: "pass", index: round.index + 1 });
-          else patch({ step: "cover" });
-        }}>
-          {last ? t(lang, "hide") : t(lang, "nextPlayer")}
-        </Btn>
+          const seen = round.seen.includes(name) ? round.seen : [...round.seen, name];
+          patch({ step: "pass", seen });
+        }}>{t(lang, "backToList")}</Btn>
       </section>
     );
   }
