@@ -47,7 +47,7 @@ h1 { font-size: 1.6rem; color: #7dd3fc; text-shadow: 0 0 20px rgba(56, 189, 248,
 .role-card { background: linear-gradient(135deg, rgba(15, 45, 80, 0.95), rgba(8, 25, 50, 0.95)); border: 2px solid rgba(56, 189, 248, 0.5); border-radius: 18px; padding: 1.5rem; text-align: center; font-size: 1.2rem; width: 100%; max-width: 320px; box-shadow: 0 0 25px rgba(56, 189, 248, 0.3); }
 .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
 .video-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #0a1520; box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); border: 2px solid rgba(56, 189, 248, 0.5); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
-.video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .alien-portrait { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 .alien-portrait svg { width: 65%; height: 65%; }
 .name-tag { position: absolute; bottom: 4px; left: 4px; background: rgba(0, 0, 0, 0.75); padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; z-index: 2; }
