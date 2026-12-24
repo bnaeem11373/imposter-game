@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Sun, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
-import { pickRound, tallyVotes, type Tally } from "@/game/rules";
+import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { cleanName, OnlineRoom, roomLink, type RoomSnap, type Seat } from "@/game/online-room";
 
-type Step = "pass" | "seen" | "discuss" | "vpass" | "ballot" | "results";
+type Step = "pass" | "seen" | "table" | "discuss" | "reveal";
 
 type LocalRound = {
   step: Step;
@@ -15,10 +15,7 @@ type LocalRound = {
   word: string;
   imposters: string[];
   k: 1 | 2;
-  votes: Record<string, string[]>;
-  ballot: string[];
   endsAt: number | null;
-  result: Tally | null;
 };
 
 function useOnline() {
@@ -217,7 +214,7 @@ export function GameApp() {
     if (!local || local.step !== "discuss" || !local.endsAt) return;
     const delay = Math.max(0, local.endsAt - Date.now());
     const id = setTimeout(() => {
-      setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "vpass", index: 0, ballot: [] } : cur));
+      setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "reveal", endsAt: null } : cur));
     }, delay);
     return () => clearTimeout(id);
   }, [local]);
@@ -258,10 +255,7 @@ export function GameApp() {
       word: round.word,
       imposters: round.imposterIds,
       k,
-      votes: {},
-      ballot: [],
       endsAt: null,
-      result: null,
     });
   }
 
@@ -465,13 +459,13 @@ function LocalScreen({
   const faces = assignPortraits(round.players.map((player) => ({ key: player, name: player })));
   const patch = (next: Partial<LocalRound>) => setRound({ ...round, ...next });
 
-  if (round.step === "pass" || round.step === "vpass") {
+  if (round.step === "pass") {
     return (
       <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
         <AlienFace src={faces.get(name) ?? ""} className="size-36 rounded-full border-2 border-primary" />
-        <h2 className="text-2xl font-bold text-primary">{round.step === "pass" ? t(lang, "passTo") : t(lang, "vote")}</h2>
+        <h2 className="text-2xl font-bold text-primary">{t(lang, "passTo")}</h2>
         <p className="text-3xl font-bold">{name}</p>
-        <Btn onClick={() => patch({ step: round.step === "pass" ? "seen" : "ballot", ballot: [] })}>{round.step === "pass" ? t(lang, "reveal") : t(lang, "vote")}</Btn>
+        <Btn onClick={() => patch({ step: "seen" })}>{t(lang, "reveal")}</Btn>
       </section>
     );
   }
@@ -493,9 +487,19 @@ function LocalScreen({
             </>
           )}
         </div>
-        <Btn onClick={() => (last ? patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 }) : patch({ step: "pass", index: round.index + 1 }))}>
-          {last ? t(lang, "startDiscuss") : t(lang, "nextPlayer")}
+        <Btn onClick={() => (last ? patch({ step: "table" }) : patch({ step: "pass", index: round.index + 1 }))}>
+          {last ? t(lang, "startGame") : t(lang, "nextPlayer")}
         </Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "table") {
+    return (
+      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <h2 className="text-3xl font-extrabold text-primary">{t(lang, "startGame")}</h2>
+        <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
+        <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
       </section>
     );
   }
@@ -506,59 +510,28 @@ function LocalScreen({
         <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`text-6xl font-extrabold ${left <= 10_000 ? "text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
-        <Btn onClick={() => patch({ step: "vpass", index: 0, ballot: [] })}>{t(lang, "skipVote")}</Btn>
+        <Btn onClick={() => patch({ step: "reveal", endsAt: null })}>{t(lang, "revealNow")}</Btn>
       </section>
     );
   }
 
-  if (round.step === "ballot") {
-    const toggle = (player: string) => {
-      patch({
-        ballot: round.ballot.includes(player) ? round.ballot.filter((p) => p !== player) : round.ballot.length >= round.k ? round.ballot : [...round.ballot, player],
-      });
-    };
-    const submit = () => {
-      if (round.ballot.length !== round.k) return;
-      const votes = { ...round.votes, [name]: round.ballot };
-      if (round.index < round.players.length - 1) patch({ votes, step: "vpass", index: round.index + 1, ballot: [] });
-      else {
-        const result = tallyVotes(round.players, round.players.map((p) => votes[p] ?? []), round.imposters, round.k);
-        patch({ votes, step: "results", result, ballot: [] });
-      }
-    };
-    return (
-      <section className="flex flex-col gap-3 pt-8">
-        <h2 className="text-center text-xl font-bold text-primary">{t(lang, "who")}</h2>
-        <p className="text-center text-sm text-muted">{name} · {t(lang, "voteNeed", { n: round.k })}</p>
-        {round.players.map((player) => {
-          const self = player === name;
-          const on = round.ballot.includes(player);
-          return (
-            <button key={player} type="button" disabled={self} onClick={() => toggle(player)} className={`flex min-h-11 items-center gap-3 rounded-card border px-3 text-base ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
-              <AlienFace src={faces.get(player) ?? ""} className="size-9 rounded-full" />
-              {player}{self ? ` · ${t(lang, "you")}` : ""}
-            </button>
-          );
-        })}
-        <Btn disabled={round.ballot.length !== round.k} onClick={submit}>{t(lang, "vote")}</Btn>
-      </section>
-    );
-  }
-
-  const result = round.result;
   return (
-    <ResultBlock
-      lang={lang}
-      crewWins={!!result?.crewWins}
-      inconclusive={!!result?.inconclusive}
-      word={round.word}
-      category={round.category}
-      imposterNames={round.imposters.map((imposter) => ({ name: imposter, src: faces.get(imposter) ?? "" }))}
-      rows={(result?.tally ?? []).map((row) => ({ id: row.id, name: row.id, votes: row.votes }))}
-      accused={result?.accused ?? []}
-      faces={faces}
-      onAgain={onHome}
-    />
+    <section className="pt-6">
+      <h2 className="text-center text-3xl font-extrabold text-primary">{t(lang, "revealTitle")}</h2>
+      <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
+      <div className="mt-2 flex flex-wrap justify-center gap-3">
+        {round.imposters.map((imposter) => (
+          <span key={imposter} className="flex flex-col items-center gap-1">
+            <AlienFace src={faces.get(imposter) ?? ""} className="size-16 rounded-full border-2 border-danger" />
+            <span className="text-sm font-semibold">{imposter}</span>
+          </span>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-sm text-muted">{t(lang, "theWord")}</p>
+      <p className="text-center text-2xl font-bold">{round.word}</p>
+      <p className="text-center text-sm text-muted">{round.category}</p>
+      <div className="mt-4"><Btn onClick={onHome}>{t(lang, "playAgain")}</Btn></div>
+    </section>
   );
 }
 
