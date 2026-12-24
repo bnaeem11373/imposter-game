@@ -3,7 +3,7 @@ function publicAsset(path: string) {
   return `${base}${path.replace(/^\//, "")}`;
 }
 
-export const ALIEN_PORTRAITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => publicAsset(`aliens/alien-${n}.jpg`));
+export const ALIEN_PORTRAITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => publicAsset(`ghosts/ghost-${n}.png`));
 
 function hashName(name: string) {
   let h = 2166136261;
