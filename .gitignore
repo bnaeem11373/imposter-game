@@ -9,3 +9,5 @@ dist
 screenshots
 artifacts
 *.log
+
+dist-pages

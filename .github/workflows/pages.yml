@@ -1,0 +1,29 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pages
+      - name: Publish gh-pages
+        run: |
+          git -C dist-pages init
+          git -C dist-pages checkout -b gh-pages
+          git -C dist-pages add -A
+          git -C dist-pages -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Deploy Imposter"
+          git -C dist-pages push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

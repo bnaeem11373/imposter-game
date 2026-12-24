@@ -302,7 +302,7 @@ export function GameApp() {
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
             <span className="splash-glow" />
-            <img src="/splash/ghost.png" alt="" className="splash-ghost" />
+            <img src={`${import.meta.env.BASE_URL}splash/ghost.png`} alt="" className="splash-ghost" />
           </span>
           <h1 className="splash-word" dir="ltr">
             {"IMPOSTER".split("").map((letter, index) => (

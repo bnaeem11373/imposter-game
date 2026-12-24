@@ -1,4 +1,9 @@
-export const ALIEN_PORTRAITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `/aliens/alien-${n}.jpg`);
+function publicAsset(path: string) {
+  const base = import.meta.env.BASE_URL || "/";
+  return `${base}${path.replace(/^\//, "")}`;
+}
+
+export const ALIEN_PORTRAITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => publicAsset(`aliens/alien-${n}.jpg`));
 
 function hashName(name: string) {
   let h = 2166136261;
