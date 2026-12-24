@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Sun, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Share, Sun, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
+import { setAmbience } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 
 type Step = "pass" | "seen" | "table" | "discuss" | "reveal";
@@ -277,6 +278,9 @@ export function GameApp() {
   const [copied, setCopied] = useState(false);
   const [hideRole, setHideRole] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
+  const [music, setMusic] = useState(true);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [installed, setInstalled] = useState(false);
   const online = useOnline();
 
   useEffect(() => {
@@ -300,6 +304,44 @@ export function GameApp() {
       clearTimeout(gone);
     };
   }, []);
+
+  const installPrompt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
+  useEffect(() => {
+    const on = localStorage.getItem("imposterMusic") !== "0";
+    setMusic(on);
+    const start = () => {
+      if (localStorage.getItem("imposterMusic") !== "0") setAmbience(true);
+    };
+    document.addEventListener("pointerdown", start);
+    const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setInstalled(ios || window.matchMedia("(display-mode: standalone)").matches);
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      installPrompt.current = event as Event & { prompt: () => Promise<void> };
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => {
+      document.removeEventListener("pointerdown", start);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+    };
+  }, []);
+
+  function toggleMusic() {
+    const next = !music;
+    setMusic(next);
+    localStorage.setItem("imposterMusic", next ? "1" : "0");
+    setAmbience(next);
+  }
+
+  async function addHome() {
+    const prompt = installPrompt.current;
+    if (prompt) {
+      await prompt.prompt();
+      installPrompt.current = null;
+      return;
+    }
+    setInstallOpen(true);
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -486,8 +528,9 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="mt-6">
+          <div className="mt-6 flex flex-col gap-2">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
+            {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
         </>
       )}
@@ -551,6 +594,21 @@ export function GameApp() {
             <div className="mt-4"><Btn onClick={() => setCatOpen(false)}>{t(lang, "gotIt")}</Btn></div>
           </div>
         </div>
+      )}
+      {installOpen && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
+          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+            <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "addHome")}</h2>
+            <p className="text-sm leading-relaxed text-fg">{t(lang, "addHomeHelp")}</p>
+            <div className="mt-4"><Btn onClick={() => setInstallOpen(false)}>{t(lang, "gotIt")}</Btn></div>
+          </div>
+        </div>
+      )}
+
+      {!splash && (
+        <button type="button" aria-label={music ? t(lang, "musicOn") : t(lang, "musicOff")} className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={toggleMusic}>
+          {music ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+        </button>
       )}
     </main>
   );

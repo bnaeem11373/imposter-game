@@ -102,6 +102,10 @@ const STR = {
     results: "Results",
     accused: "Accused",
     noVotes: "No clear suspect",
+    musicOn: "Music on",
+    musicOff: "Music off",
+    addHome: "Add to Home Screen",
+    addHomeHelp: "Tap Share, then Add to Home Screen.",
   },
   ur: {
     onePhone: "ایک فون",
@@ -177,6 +181,10 @@ const STR = {
     results: "نتیجہ",
     accused: "الزام",
     noVotes: "کوئی واضح مشتبہ نہیں",
+    musicOn: "موسیقی چالو",
+    musicOff: "موسیقی بند",
+    addHome: "ہوم اسکرین پر شامل کریں",
+    addHomeHelp: "شیئر دبائیں، پھر ہوم اسکرین پر شامل کریں۔",
   },
   ar: {
     onePhone: "هاتف واحد",
@@ -252,6 +260,10 @@ const STR = {
     results: "النتيجة",
     accused: "المتهمون",
     noVotes: "لا مشتبه واضح",
+    musicOn: "الموسيقى تعمل",
+    musicOff: "الموسيقى متوقفة",
+    addHome: "أضف إلى الشاشة الرئيسية",
+    addHomeHelp: "اضغط مشاركة، ثم أضف إلى الشاشة الرئيسية.",
   },
 } as const;
 
