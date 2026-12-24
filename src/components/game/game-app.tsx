@@ -694,11 +694,11 @@ function OnlineScreen(props: {
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={props.onMic} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card bg-primary px-2 text-sm font-semibold text-bg">
+        <button type="button" onClick={props.onMic} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-card px-2 text-sm font-semibold ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           {snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}
         </button>
-        <button type="button" onClick={props.onCam} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card bg-primary px-2 text-sm font-semibold text-bg">
+        <button type="button" onClick={props.onCam} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-card px-2 text-sm font-semibold ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
           {snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}
         </button>

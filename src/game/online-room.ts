@@ -250,6 +250,7 @@ export class OnlineRoom {
   private results: ResultView | null = null;
   private camOn = false;
   private micOn = false;
+  private mediaGen = 0;
   private k: 1 | 2 = 1;
   private banner: "left" | null = null;
   private imposterIds: string[] = [];
@@ -897,34 +898,48 @@ export class OnlineRoom {
   }
 
   private async ensureStream() {
-    if ((this.micOn || this.camOn) && !this.stream) {
-      const stream = await this.capture();
-      if (this.closed) {
+    const gen = ++this.mediaGen;
+    if (!this.micOn && !this.camOn) {
+      this.dropCalls();
+      this.stopStream();
+      this.pushMedia();
+      this.emit();
+      return;
+    }
+    const audioLive = this.stream?.getAudioTracks().some((t) => t.readyState === "live") ?? false;
+    const videoLive = this.stream?.getVideoTracks().some((t) => t.readyState === "live") ?? false;
+    if (this.micOn !== audioLive || this.camOn !== videoLive) {
+      const prev = this.stream;
+      const stream = await this.capture(this.micOn, this.camOn);
+      if (this.closed || gen !== this.mediaGen) {
         stream?.getTracks().forEach((t) => t.stop());
         return;
       }
+      prev?.getTracks().forEach((t) => t.stop());
+      this.dropCalls();
       if (!stream) {
         this.micOn = false;
         this.camOn = false;
+        this.stream = null;
         this.error = "media";
         this.emit();
         return;
       }
       this.stream = stream;
+      if (this.camOn && stream.getVideoTracks().length === 0) this.camOn = false;
+      if (this.micOn && stream.getAudioTracks().length === 0) this.micOn = false;
       this.error = this.error === "media" ? null : this.error;
+      if (!this.micOn && !this.camOn) this.stopStream();
     }
-    this.stream?.getAudioTracks().forEach((t) => (t.enabled = this.micOn));
-    this.stream?.getVideoTracks().forEach((t) => (t.enabled = this.camOn));
-    if (this.camOn && !this.stream?.getVideoTracks().length) this.camOn = false;
-    if (this.micOn && !this.stream?.getAudioTracks().length) this.micOn = false;
     this.publish();
     this.pushMedia();
     this.emit();
   }
 
-  private async capture(): Promise<MediaStream | null> {
+  private async capture(audio: boolean, video: boolean): Promise<MediaStream | null> {
     if (!navigator.mediaDevices?.getUserMedia) return null;
-    const tries: MediaStreamConstraints[] = [{ video: true, audio: true }, { audio: true }, { video: true }];
+    const tries: MediaStreamConstraints[] = [{ audio, video }];
+    if (audio && video) tries.push({ audio: true, video: false }, { audio: false, video: true });
     for (const constraints of tries) {
       try {
         return await navigator.mediaDevices.getUserMedia(constraints);
@@ -1024,6 +1039,11 @@ export class OnlineRoom {
   private clearTimer() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+  }
+
+  private dropCalls() {
+    for (const call of this.outbound.values()) call.close();
+    this.outbound.clear();
   }
 
   private stopStream() {
