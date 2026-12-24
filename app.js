@@ -1,4 +1,4 @@
-// Imposter Game — short code as PeerJS ID
+// Imposter Game
 const CATEGORIES = {
   Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'],
   Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'],
@@ -94,7 +94,7 @@ $('finishVote').onclick = () => {
 $('playAgain').onclick = () => { $('voteSection').classList.add('hidden'); $('home').classList.remove('hidden'); votes = {}; };
 
 function genCode() {
-  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const c = 'abcdefghjkmnpqrstuvwxyz23456789';
   let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
   return s;
 }
@@ -155,17 +155,18 @@ $('createOnline').onclick = () => {
   roomCode = genCode();
   peer = new Peer(roomCode);
   peer.on('open', id => {
+    console.log('Peer opened with ID:', id);
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
     peer.on('connection', handleConn);
     peer.on('call', handleCall);
   });
-  peer.on('error', err => alert('Could not create room. Try again.'));
+  peer.on('error', err => { console.error('Peer error:', err); alert('Room error: ' + err.type); });
 };
 $('joinOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Player';
-  const code = $('joinCode').value.trim().toUpperCase();
+  const code = $('joinCode').value.trim().toLowerCase();
   if (!code) return alert('Enter room code');
   peer = new Peer();
   peer.on('open', id => {
@@ -176,7 +177,7 @@ $('joinOnline').onclick = () => {
       roomCode = code;
       showOnline();
     });
-    conn.on('error', () => alert('Could not join. Check the code and make sure the host is still in the room.'));
+    conn.on('error', () => alert('Could not join. Check the code.'));
     peer.on('call', handleCall);
   });
 };
