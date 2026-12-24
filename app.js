@@ -1,11 +1,11 @@
 // Imposter Game
 const LANG = {
   en: {
-    title: 'Imposter', onePhone: 'One phone', online: 'Online', addPlayer: 'Add player', imposters: 'Imposter', categories: 'Categories', select: 'Select', discuss: 'Discuss', startGame: 'Start game', howToPlay: 'How to Play', addHome: 'Add to Home Screen', yourName: 'Your name', createRoom: 'Create Room', or: 'or', roomCode: 'Room code', joinRoom: 'Join Room', passPhone: 'Pass the phone', passTo: 'Pass to', reveal: 'Press to reveal', nextPlayer: 'Next player', startDiscuss: 'Start Discussion', discussion: 'Discussion', skipVote: 'Skip to Vote', vote: 'Vote', whoImposter: 'Who is the Imposter?', seeResults: 'See Results', playAgain: 'Play Again', crewWins: 'Crew wins!', imposterWins: 'Imposter wins!', waiting: 'Waiting for game to start...', ready: 'Ready', start: 'Start Game', copy: 'Copy', micOff: 'Mic Off', micOn: 'Mic On', camOff: 'Camera Off', camOn: 'Camera On', leave: 'Leave', darker: 'Darker',
+    title: 'Imposter', onePhone: 'One phone', online: 'Online', addPlayer: 'Add player', imposters: 'Imposter', categories: 'Categories', select: 'Select', discuss: 'Discuss', startGame: 'Start game', howToPlay: 'How to Play', addHome: 'Add to Home Screen', yourName: 'Your name', createRoom: 'Create Room', or: 'or', roomCode: 'Room code', joinRoom: 'Join Room', passPhone: 'Pass the phone', passTo: 'Pass to', reveal: 'Press to reveal', nextPlayer: 'Next player', startDiscuss: 'Start Discussion', discussion: 'Discussion', skipVote: 'Skip to Vote', vote: 'Vote', whoImposter: 'Who is the Imposter?', seeResults: 'See Results', playAgain: 'Play Again', crewWins: 'Crew wins!', imposterWins: 'Imposter wins!', waiting: 'Waiting for game to start...', ready: 'Ready', start: 'Start Game', copy: 'Copy', micOff: 'Mic Off', micOn: 'Mic On', camOff: 'Camera Off', camOn: 'Camera On', leave: 'Leave', darker: 'Darker', players: 'PLAYERS',
     cats: { Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'], Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'], Objects: ['Phone','Laptop','Book','Chair','Table','Car','Watch','Bottle','Lamp','Bag','Camera','Headphones','Key','Umbrella','Mirror','Clock','Pen','Pencil','Notebook','Backpack','Wallet','Glasses','Shoes','Jacket','Hat'], Places: ['Beach','Mountain','Forest','City','Desert','Island','Lake','River','Park','Museum','Airport','Hospital','School','Library','Restaurant','Cafe','Mall','Stadium','Theater','Cinema','Zoo','Aquarium'], Sports: ['Soccer','Basketball','Tennis','Baseball','Football','Golf','Swimming','Running','Cycling','Boxing','Wrestling','Skiing','Snowboarding','Surfing','Skateboarding','Volleyball','Hockey','Cricket','Rugby','Badminton'], Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers'] }
   },
   ur: {
-    title: 'امپوسٹر', onePhone: 'ایک فون', online: 'آن لائن', addPlayer: 'کھلاڑی شامل کریں', imposters: 'امپوسٹر', categories: 'زمرے', select: 'چنیں', discuss: 'بحث', startGame: 'کھیل شروع', howToPlay: 'کھیلنے کا طریقہ', addHome: 'ہوم سکرین پر لگائیں', yourName: 'آپ کا نام', createRoom: 'کمرہ بنائیں', or: 'یا', roomCode: 'کمرہ کوڈ', joinRoom: 'کمرے میں شامل ہوں', passPhone: 'فون دیں', passTo: 'دیں', reveal: 'دکھنے کے لیے دبائیں', nextPlayer: 'اگلا کھلاڑی', startDiscuss: 'بحث شروع', discussion: 'بحث', skipVote: 'ووٹ پر جائیں', vote: 'ووٹ', whoImposter: 'امپوسٹر کون ہے؟', seeResults: 'نتیجہ دیکھیں', playAgain: 'دوبارہ کھیلیں', crewWins: 'کرو جیت گئی!', imposterWins: 'امپوسٹر جیت گیا!', waiting: 'کھیل شروع ہونے کا انتظار...', ready: 'تیار', start: 'کھیل شروع', copy: 'کاپی', micOff: 'مائیک بند', micOn: 'مائیک چالو', camOff: 'کیمرا بند', camOn: 'کیمرا چالو', leave: 'چھوڑیں', darker: 'اندھیرا',
+    title: 'امپوسٹر', onePhone: 'ایک فون', online: 'آن لائن', addPlayer: 'کھلاڑی شامل کریں', imposters: 'امپوسٹر', categories: 'زمرے', select: 'چنیں', discuss: 'بحث', startGame: 'کھیل شروع', howToPlay: 'کھیلنے کا طریقہ', addHome: 'ہوم سکرین پر لگائیں', yourName: 'آپ کا نام', createRoom: 'کمرہ بنائیں', or: 'یا', roomCode: 'کمرہ کوڈ', joinRoom: 'کمرے میں شامل ہوں', passPhone: 'فون دیں', passTo: 'دیں', reveal: 'دکھنے کے لیے دبائیں', nextPlayer: 'اگلا کھلاڑی', startDiscuss: 'بحث شروع', discussion: 'بحث', skipVote: 'ووٹ پر جائیں', vote: 'ووٹ', whoImposter: 'امپوسٹر کون ہے؟', seeResults: 'نتیجہ دیکھیں', playAgain: 'دوبارہ کھیلیں', crewWins: 'کرو جیت گئی!', imposterWins: 'امپوسٹر جیت گیا!', waiting: 'کھیل شروع ہونے کا انتظار...', ready: 'تیار', start: 'کھیل شروع', copy: 'کاپی', micOff: 'مائیک بند', micOn: 'مائیک چالو', camOff: 'کیمرا بند', camOn: 'کیمرا چالو', leave: 'چھوڑیں', darker: 'اندھیرا', players: 'کھلاڑی',
     cats: { 'جانور': ['کتا','بلی','شیر','چیتہ','ہاتھی','زرافہ','زیبرا','بندر','ریچھ','بھےڑیا','لومڑی','ہرن','خرگوش','گھوڑا','گائے','سور','بھیڑ','بکری','کینگرو','پنگون','ڈالفن','شارک','وہیل','عقاب','الو','طوطا','سانپ','مگرمچ','کچھوا','میڑک','پانڈا','کوالا'], 'کھانا': ['پیٹزا','برگر','سوشی','پاستا','ٹاکو','سٹیک','سلاد','آئس کریم','چاکلیٹ','سیب','کیلا','قہوہ','کیک','سینڈوچ','ہاٹ ڈاگ','فرنچ فرائیز','نوڈلز','چاول','روٹی','پنیر','انڈہ','بیکن','پین کیک','وافل','ڈونٹ','کوکی'], 'چیزیں': ['فون','لیپ ٹاپ','کتاب','کرسی','میز','گاڑی','گھڑی','بوتل','لیمپ','بیگ','کیمرا','ہیڈفون','چابی','چھتری','آئینہ','گھڑی','قلم','پنسل','نوٹ بک','بیگ','بٹوہ','عینک','جوتے','جاکٹ','ٹوپی'], 'جگہیں': ['بیچ','پہاڑ','جنگل','شہر','ریگستاں','جزیرہ','جھیل','دریا','پارک','عجائب گھر','ایرپورٹ','ہسپتال','سکول','لائبریری','ریسٹورنٹ','کیفے','مال','سٹیڈیم','تھیٹر','سینما','چڑیا گھر','کواریم'], 'کھیل': ['فٹبال','باسکٹ بال','ٹینس','بیس بال','فٹبال','گالف','تیراکی','دوڑ','سائیکل','باکسنگ','کشتی','سکینگ','سنو بورڈ','سرفنگ','سکیٹ بورڈ','والی بال','ہاکی','کرکٹ','رگبی','بیڈمنٹن'], 'فلمیں': ['سٹار وارز','ہیری پاٹر','لارڈ آف دی رنگز','میٹرکس','انسپشن','ٹائٹینک','اویٹار','جراسک پارک','لائن کنگ','فروزن','ٹائی سٹوری','فانڈنگ نیمو','شرک','سپائیڈر مین','بیٹ مین','سوپر مین','آئرن مین','اوینجرز'] }
   }
 };
@@ -39,15 +39,17 @@ function toggleLang() {
   localStorage.setItem('imposterLang', lang);
   selectedCategories = Object.keys(getCats());
   applyLang();
+  renderPlayers();
 }
 function applyLang() {
   document.body.dir = lang === 'ur' ? 'rtl' : 'ltr';
+  document.documentElement.lang = lang;
   $('langBtn').textContent = lang === 'en' ? 'اردو' : 'EN';
   $('themeBtn').innerHTML = '🌙 ' + t('darker');
   $('tabLocal').textContent = t('onePhone');
   $('tabOnline').textContent = t('online');
   $('newPlayer').placeholder = t('addPlayer');
-  $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + (impostersCount > 1 ? 's' : '') + '</small>';
+  $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + '</small>';
   $('categoriesBtn').innerHTML = t('categories') + '<br><small>' + t('select') + '</small>';
   $('timerBtn').innerHTML = Math.floor(discussTime/60) + ':' + (discussTime%60).toString().padStart(2,'0') + '<br><small>' + t('discuss') + '</small>';
   $('startLocal').textContent = t('startGame');
@@ -70,7 +72,7 @@ function applyLang() {
   $('skipTimer').textContent = t('skipVote');
   $('finishVote').textContent = t('seeResults');
   $('playAgain').textContent = t('playAgain');
-  if ($('roleDisplay').textContent.includes('Waiting') || $('roleDisplay').textContent.includes('انتظار')) $('roleDisplay').textContent = t('waiting');
+  $('roleDisplay').textContent = t('waiting');
 }
 
 $('tabLocal').onclick = () => { mode = 'local'; updateTabs(); };
@@ -91,10 +93,10 @@ function addPlayer() {
 }
 function removePlayer(name) { players = players.filter(p => p !== name); renderPlayers(); }
 function renderPlayers() {
-  $('playerCount').textContent = players.length + ' ' + (lang === 'ur' ? 'کھلاڑی' : 'PLAYERS');
+  $('playerCount').textContent = players.length + ' ' + t('players');
   $('playerList').innerHTML = players.map((p, i) => '<div class="player-chip"><span class="avatar" style="background:' + COLORS[i % COLORS.length] + '">' + p[0].toUpperCase() + '</span>' + p + ' <span onclick="removePlayer(\'' + p + '\')">✕</span></div>').join('');
 }
-$('impostersBtn').onclick = () => { impostersCount = impostersCount === 1 ? 2 : 1; $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + (impostersCount > 1 && lang === 'en' ? 's' : '') + '</small>'; };
+$('impostersBtn').onclick = () => { impostersCount = impostersCount === 1 ? 2 : 1; $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + '</small>'; };
 $('timerBtn').onclick = () => { discussTime = discussTime === 120 ? 180 : discussTime === 180 ? 60 : 120; $('timerBtn').innerHTML = Math.floor(discussTime/60) + ':' + (discussTime%60).toString().padStart(2,'0') + '<br><small>' + t('discuss') + '</small>'; };
 $('categoriesBtn').onclick = () => { renderCategories(); $('categoriesModal').classList.remove('hidden'); };
 $('closeCategories').onclick = () => $('categoriesModal').classList.add('hidden');
