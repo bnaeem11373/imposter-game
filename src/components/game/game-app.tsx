@@ -1,0 +1,766 @@
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Sun, Video, VideoOff, X } from "lucide-react";
+import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
+import { pickRound, tallyVotes, type Tally } from "@/game/rules";
+import { assignPortraits } from "@/game/portraits";
+import { cleanName, OnlineRoom, roomLink, type RoomSnap, type Seat } from "@/game/online-room";
+
+type Step = "pass" | "seen" | "discuss" | "vpass" | "ballot" | "results";
+
+type LocalRound = {
+  step: Step;
+  players: string[];
+  index: number;
+  category: string;
+  word: string;
+  imposters: string[];
+  k: 1 | 2;
+  votes: Record<string, string[]>;
+  ballot: string[];
+  endsAt: number | null;
+  result: Tally | null;
+};
+
+function useOnline() {
+  const ref = useRef<OnlineRoom | null>(null);
+  const [snap, setSnap] = useState<RoomSnap | null>(null);
+  useEffect(() => () => ref.current?.leave(), []);
+  const open = (room: OnlineRoom) => {
+    ref.current?.leave();
+    ref.current = room;
+    room.subscribe(setSnap);
+  };
+  return {
+    snap,
+    create: (name: string) => {
+      const room = new OnlineRoom();
+      open(room);
+      void room.create(name);
+    },
+    join: (name: string, code: string) => {
+      const room = new OnlineRoom();
+      open(room);
+      void room.join(name, code);
+    },
+    leave: () => {
+      ref.current?.leave();
+      ref.current = null;
+      setSnap(null);
+    },
+    mic: (on: boolean) => void ref.current?.setMic(on),
+    cam: (on: boolean) => void ref.current?.setCam(on),
+    start: (opts: { k: 1 | 2; discussMs: number; categories: Record<string, string[]> }) => ref.current?.start(opts),
+    ready: () => ref.current?.ready(),
+    forceDiscuss: () => ref.current?.forceDiscuss(),
+    skip: () => ref.current?.skipToVote(),
+    vote: (picks: string[]) => ref.current?.castVote(picks),
+    again: () => ref.current?.playAgain(),
+  };
+}
+
+function wordMap(lang: Lang, selected: string[]) {
+  const all = WORDS[lang];
+  const out: Record<string, string[]> = {};
+  for (const key of selected) {
+    const list = all[key];
+    if (list?.length) out[key] = list;
+  }
+  return out;
+}
+
+function clock(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
+}
+
+function Btn({
+  children,
+  onClick,
+  disabled,
+  tone = "primary",
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  tone?: "primary" | "ghost" | "surface" | "danger";
+}) {
+  const tones = {
+    primary: "bg-primary text-bg",
+    ghost: "border border-line bg-transparent text-primary",
+    surface: "border border-line bg-surface text-fg",
+    danger: "bg-danger text-bg",
+  };
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-11 w-full rounded-card px-4 text-base font-semibold transition active:scale-95 disabled:opacity-40 ${tones[tone]}`}>
+      {children}
+    </button>
+  );
+}
+
+function useLeft(endsAt: number | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!endsAt) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [endsAt]);
+  return endsAt ? Math.max(0, endsAt - now) : 0;
+}
+
+function errText(lang: Lang, code: RoomSnap["error"]) {
+  if (code === "join") return t(lang, "joinFail");
+  if (code === "media") return t(lang, "mediaDenied");
+  if (code === "host") return t(lang, "hostLeft");
+  if (code === "full") return t(lang, "roomFull");
+  if (code === "busy") return t(lang, "gameBusy");
+  if (code === "left") return t(lang, "someoneLeft");
+  if (code === "room") return t(lang, "roomFail");
+  return "";
+}
+
+function AlienFace({ src, className }: { src: string; className: string }) {
+  return <img src={src} alt="" className={`object-cover ${className}`} />;
+}
+
+function Tile({ seat, self, youLabel, portrait }: { seat: Seat; self: boolean; youLabel: string; portrait: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.srcObject = seat.stream;
+    if (seat.stream) void el.play().catch(() => {});
+  }, [seat.stream]);
+  const show = Boolean(seat.stream) && seat.cam;
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-card border border-line bg-bg">
+      <video ref={ref} autoPlay playsInline muted={self} className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
+      {!show && <AlienFace src={portrait} className="size-full" />}
+      <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
+      {seat.ready && <span className="absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
+      {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
+    </div>
+  );
+}
+
+function TallyList({ rows, accused, faces }: { rows: { name: string; votes: number; id: string }[]; accused: string[]; faces: Map<string, string> }) {
+  const max = Math.max(1, ...rows.map((r) => r.votes));
+  return (
+    <ul className="mt-4 flex flex-col gap-2">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+            <span className="flex min-w-0 items-center gap-2">
+              {faces.get(row.id) && <AlienFace src={faces.get(row.id)!} className="size-7 rounded-full" />}
+              <span className="truncate">{row.name}</span>
+            </span>
+            <span className="text-muted">{row.votes}</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-bg">
+            <div className={`h-full ${accused.includes(row.id) ? "bg-danger" : "bg-primary"}`} style={{ width: `${(row.votes / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function GameApp() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [dim, setDim] = useState(false);
+  const [splash, setSplash] = useState(true);
+  const [splashOut, setSplashOut] = useState(false);
+  const [mode, setMode] = useState<"local" | "online">("local");
+  const [players, setPlayers] = useState<string[]>([]);
+  const [draft, setDraft] = useState("");
+  const [k, setK] = useState<1 | 2>(1);
+  const [seconds, setSeconds] = useState(120);
+  const [cats, setCats] = useState<string[]>(() => Object.keys(WORDS.en));
+  const [catOpen, setCatOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [local, setLocal] = useState<LocalRound | null>(null);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [hideRole, setHideRole] = useState(false);
+  const [picks, setPicks] = useState<string[]>([]);
+  const online = useOnline();
+
+  useEffect(() => {
+    const saved = localStorage.getItem("imposterLang");
+    if (saved === "en" || saved === "ur" || saved === "ar") {
+      setLang(saved);
+      setCats(Object.keys(WORDS[saved]));
+    }
+    setDim(localStorage.getItem("imposterDim") === "1");
+    const stored = localStorage.getItem("imposterName");
+    if (stored) setName(stored);
+    const room = new URLSearchParams(window.location.search).get("room");
+    if (room) {
+      setMode("online");
+      setCode(room.toLowerCase());
+    }
+    const hold = setTimeout(() => setSplashOut(true), 3000);
+    const gone = setTimeout(() => setSplash(false), 3400);
+    return () => {
+      clearTimeout(hold);
+      clearTimeout(gone);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+    document.body.classList.toggle("dim", dim);
+  }, [lang, dim]);
+
+  useEffect(() => {
+    if (!local || local.step !== "discuss" || !local.endsAt) return;
+    const delay = Math.max(0, local.endsAt - Date.now());
+    const id = setTimeout(() => {
+      setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "vpass", index: 0, ballot: [] } : cur));
+    }, delay);
+    return () => clearTimeout(id);
+  }, [local]);
+
+  useEffect(() => {
+    if (online.snap?.phase === "vote") setPicks([]);
+  }, [online.snap?.phase]);
+
+  const min = k + 2;
+  const faces = assignPortraits(players.map((player) => ({ key: player, name: player })));
+  const map = wordMap(lang, cats);
+  const readyLocal = players.length >= min && Object.keys(map).length > 0;
+  const snap = online.snap;
+  const left = useLeft(local?.step === "discuss" ? local.endsAt : snap?.phase === "discuss" ? snap.discussEndsAt : null);
+
+  function changeLang(next: Lang) {
+    setLang(next);
+    localStorage.setItem("imposterLang", next);
+    setCats(Object.keys(WORDS[next]));
+  }
+
+  function addPlayer() {
+    const next = cleanName(draft);
+    if (!next || players.some((p) => p.toLocaleLowerCase() === next.toLocaleLowerCase())) return;
+    setPlayers((list) => [...list, next]);
+    setDraft("");
+  }
+
+  function startLocal() {
+    if (!readyLocal) return;
+    const round = pickRound(players, k, map);
+    if (!round) return;
+    setLocal({
+      step: "pass",
+      players: [...players],
+      index: 0,
+      category: round.category,
+      word: round.word,
+      imposters: round.imposterIds,
+      k,
+      votes: {},
+      ballot: [],
+      endsAt: null,
+      result: null,
+    });
+  }
+
+  function remember(next: string) {
+    const cleaned = cleanName(next);
+    setName(next);
+    if (cleaned) localStorage.setItem("imposterName", cleaned);
+    return cleaned;
+  }
+
+  async function copyLink() {
+    if (!snap?.code) return;
+    await navigator.clipboard.writeText(roomLink(snap.code));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }
+
+  const settings = (
+    <div className="grid grid-cols-3 gap-2">
+      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
+        <span className="block text-lg font-bold">{k}</span>
+        <span className="text-xs text-muted">{imposterLabel(lang, k)}</span>
+      </button>
+      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setCatOpen(true)}>
+        <span className="block text-sm font-semibold">{t(lang, "categories")}</span>
+        <span className="text-xs text-muted">{cats.length}</span>
+      </button>
+      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
+        <span className="block text-lg font-bold">{clock(seconds * 1000)}</span>
+        <span className="text-xs text-muted">{t(lang, "discuss")}</span>
+      </button>
+    </div>
+  );
+
+  return (
+    <main className="mx-auto min-h-dvh w-full max-w-md px-4 py-4">
+      {splash && (
+        <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
+          <span className="splash-stage">
+            <span className="splash-glow" />
+            <img src="/splash/ghost.png" alt="" className="splash-ghost" />
+          </span>
+          <h1 className="splash-word" dir="ltr">
+            {"IMPOSTER".split("").map((letter, index) => (
+              <span key={index}>{letter}</span>
+            ))}
+          </h1>
+          <p className="splash-tag">FIND THE FAKE</p>
+          <span className="splash-track" aria-hidden>
+            <span className="splash-bar" />
+          </span>
+        </button>
+      )}
+
+      {!local && !(snap && snap.status !== "error") && (
+        <>
+          <header className="mb-4 flex items-center justify-between gap-2">
+            <h1 className="text-2xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
+            <div className="flex items-center gap-1">
+              {(["en", "ur", "ar"] as const).map((item) => (
+                <button key={item} type="button" onClick={() => changeLang(item)} className={`min-h-11 min-w-11 rounded-full border px-2 text-sm ${lang === item ? "border-primary bg-surface text-primary" : "border-line text-muted"}`}>
+                  {item === "en" ? "EN" : item === "ur" ? "اردو" : "عربي"}
+                </button>
+              ))}
+              <button type="button" aria-label={dim ? "Lighten" : "Dim"} className="grid size-11 place-items-center rounded-full border border-line text-primary" onClick={() => { const next = !dim; setDim(next); localStorage.setItem("imposterDim", next ? "1" : "0"); }}>
+                {dim ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              </button>
+            </div>
+          </header>
+
+          <div className="mb-4 grid grid-cols-2 gap-2">
+            <button type="button" className={`min-h-11 rounded-card ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
+            <button type="button" className={`min-h-11 rounded-card ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
+          </div>
+
+          {mode === "local" ? (
+            <section className="flex flex-col gap-3">
+              <p className="text-xs tracking-widest text-muted">{players.length} {t(lang, "players")}</p>
+              <div className="flex flex-wrap gap-2">
+                {players.map((player) => (
+                  <span key={player} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
+                    <AlienFace src={faces.get(player) ?? ""} className="size-7 rounded-full" />
+                    {player}
+                    <button type="button" aria-label={t(lang, "remove")} className="grid size-9 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p !== player))}>
+                      <X className="size-4" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
+                <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
+                <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+                <button type="submit" aria-label={t(lang, "addPlayer")} className="grid size-11 place-items-center rounded-card bg-primary text-bg"><Plus /></button>
+              </form>
+              {settings}
+              {!readyLocal && <p className="text-center text-sm text-muted">{Object.keys(map).length === 0 ? t(lang, "pickCategory") : t(lang, "needPlayers", { n: min })}</p>}
+              <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
+            </section>
+          ) : (
+            <section className="flex flex-col gap-3">
+              {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
+              {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
+              <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
+              <input id="name" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t(lang, "yourName")} className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              {settings}
+              <Btn onClick={() => { const n = remember(name); online.create(n || (lang === "ar" ? "المضيف" : lang === "ur" ? "ہوسٹ" : "Host")); }}>{snap?.status === "connecting" ? t(lang, "connecting") : t(lang, "createRoom")}</Btn>
+              <p className="text-center text-sm text-muted">{t(lang, "or")}</p>
+              <label className="sr-only" htmlFor="code">{t(lang, "roomCode")}</label>
+              <input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              <Btn tone="surface" onClick={() => online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code)}>{t(lang, "joinRoom")}</Btn>
+            </section>
+          )}
+
+          <div className="mt-6">
+            <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
+          </div>
+        </>
+      )}
+
+      {local && <LocalScreen lang={lang} round={local} setRound={setLocal} left={left} seconds={seconds} onHome={() => setLocal(null)} />}
+
+      {snap && snap.status !== "error" && (
+        <OnlineScreen
+          lang={lang}
+          snap={snap}
+          left={left}
+          hideRole={hideRole}
+          picks={picks}
+          setPicks={setPicks}
+          copied={copied}
+          canStart={snap.seats.length >= min && Object.keys(map).length > 0}
+          need={min}
+          settings={settings}
+          onCopy={() => void copyLink()}
+          onLeave={online.leave}
+          onMic={() => online.mic(!snap.micOn)}
+          onCam={() => online.cam(!snap.camOn)}
+          onStart={() => online.start({ k, discussMs: seconds * 1000, categories: map })}
+          onReady={online.ready}
+          onForce={online.forceDiscuss}
+          onSkip={online.skip}
+          onVote={() => online.vote(picks)}
+          onAgain={online.again}
+          onHide={() => setHideRole((v) => !v)}
+        />
+      )}
+
+      {rulesOpen && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
+          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+            <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "howToPlay")}</h2>
+            <div className="flex flex-col gap-3 text-sm leading-relaxed text-fg">
+              <p>{t(lang, "rulesLocal")}</p>
+              <p>{t(lang, "rulesOnline")}</p>
+              <p>{t(lang, "rulesVote")}</p>
+            </div>
+            <div className="mt-4"><Btn onClick={() => setRulesOpen(false)}>{t(lang, "gotIt")}</Btn></div>
+          </div>
+        </div>
+      )}
+
+      {catOpen && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
+          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+            <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "categories")}</h2>
+            <div className="flex flex-wrap gap-2">
+              {Object.keys(WORDS[lang]).map((cat) => {
+                const on = cats.includes(cat);
+                return (
+                  <button key={cat} type="button" onClick={() => setCats((list) => (on ? list.filter((c) => c !== cat) : [...list, cat]))} className={`min-h-11 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary text-bg" : "border-line text-muted"}`}>
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4"><Btn onClick={() => setCatOpen(false)}>{t(lang, "gotIt")}</Btn></div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function LocalScreen({
+  lang,
+  round,
+  setRound,
+  left,
+  seconds,
+  onHome,
+}: {
+  lang: Lang;
+  round: LocalRound;
+  setRound: Dispatch<SetStateAction<LocalRound | null>>;
+  left: number;
+  seconds: number;
+  onHome: () => void;
+}) {
+  const name = round.players[round.index] ?? "";
+  const imp = round.imposters.includes(name);
+  const faces = assignPortraits(round.players.map((player) => ({ key: player, name: player })));
+  const patch = (next: Partial<LocalRound>) => setRound({ ...round, ...next });
+
+  if (round.step === "pass" || round.step === "vpass") {
+    return (
+      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <AlienFace src={faces.get(name) ?? ""} className="size-36 rounded-full border-2 border-primary" />
+        <h2 className="text-2xl font-bold text-primary">{round.step === "pass" ? t(lang, "passTo") : t(lang, "vote")}</h2>
+        <p className="text-3xl font-bold">{name}</p>
+        <Btn onClick={() => patch({ step: round.step === "pass" ? "seen" : "ballot", ballot: [] })}>{round.step === "pass" ? t(lang, "reveal") : t(lang, "vote")}</Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "seen") {
+    const last = round.index >= round.players.length - 1;
+    return (
+      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <div className="w-full rounded-card border border-line bg-surface p-8">
+          {imp ? (
+            <>
+              <p className="text-3xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
+              <p className="mt-2 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-4xl font-bold">{round.word}</p>
+              <p className="mt-2 text-muted">{round.category}</p>
+            </>
+          )}
+        </div>
+        <Btn onClick={() => (last ? patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 }) : patch({ step: "pass", index: round.index + 1 }))}>
+          {last ? t(lang, "startDiscuss") : t(lang, "nextPlayer")}
+        </Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "discuss") {
+    return (
+      <section className="flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
+        <p className={`text-6xl font-extrabold ${left <= 10_000 ? "text-danger" : "text-primary"}`}>{clock(left)}</p>
+        <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
+        <Btn onClick={() => patch({ step: "vpass", index: 0, ballot: [] })}>{t(lang, "skipVote")}</Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "ballot") {
+    const toggle = (player: string) => {
+      patch({
+        ballot: round.ballot.includes(player) ? round.ballot.filter((p) => p !== player) : round.ballot.length >= round.k ? round.ballot : [...round.ballot, player],
+      });
+    };
+    const submit = () => {
+      if (round.ballot.length !== round.k) return;
+      const votes = { ...round.votes, [name]: round.ballot };
+      if (round.index < round.players.length - 1) patch({ votes, step: "vpass", index: round.index + 1, ballot: [] });
+      else {
+        const result = tallyVotes(round.players, round.players.map((p) => votes[p] ?? []), round.imposters, round.k);
+        patch({ votes, step: "results", result, ballot: [] });
+      }
+    };
+    return (
+      <section className="flex flex-col gap-3 pt-8">
+        <h2 className="text-center text-xl font-bold text-primary">{t(lang, "who")}</h2>
+        <p className="text-center text-sm text-muted">{name} · {t(lang, "voteNeed", { n: round.k })}</p>
+        {round.players.map((player) => {
+          const self = player === name;
+          const on = round.ballot.includes(player);
+          return (
+            <button key={player} type="button" disabled={self} onClick={() => toggle(player)} className={`flex min-h-11 items-center gap-3 rounded-card border px-3 text-base ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
+              <AlienFace src={faces.get(player) ?? ""} className="size-9 rounded-full" />
+              {player}{self ? ` · ${t(lang, "you")}` : ""}
+            </button>
+          );
+        })}
+        <Btn disabled={round.ballot.length !== round.k} onClick={submit}>{t(lang, "vote")}</Btn>
+      </section>
+    );
+  }
+
+  const result = round.result;
+  return (
+    <ResultBlock
+      lang={lang}
+      crewWins={!!result?.crewWins}
+      inconclusive={!!result?.inconclusive}
+      word={round.word}
+      category={round.category}
+      imposterNames={round.imposters.map((imposter) => ({ name: imposter, src: faces.get(imposter) ?? "" }))}
+      rows={(result?.tally ?? []).map((row) => ({ id: row.id, name: row.id, votes: row.votes }))}
+      accused={result?.accused ?? []}
+      faces={faces}
+      onAgain={onHome}
+    />
+  );
+}
+
+function OnlineScreen(props: {
+  lang: Lang;
+  snap: RoomSnap;
+  left: number;
+  hideRole: boolean;
+  picks: string[];
+  setPicks: (next: string[]) => void;
+  copied: boolean;
+  canStart: boolean;
+  need: number;
+  settings: ReactNode;
+  onCopy: () => void;
+  onLeave: () => void;
+  onMic: () => void;
+  onCam: () => void;
+  onStart: () => void;
+  onReady: () => void;
+  onForce: () => void;
+  onSkip: () => void;
+  onVote: () => void;
+  onAgain: () => void;
+  onHide: () => void;
+}) {
+  const { lang, snap } = props;
+  const me = snap.seats.find((s) => s.id === snap.selfId);
+  const faces = assignPortraits(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
+  const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
+  const iAmReady = !!me?.ready;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-xs tracking-widest text-muted">{t(lang, "roomCode")}</p>
+          <p className="text-2xl font-extrabold tracking-widest text-primary">{snap.code}</p>
+        </div>
+        <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
+          {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {props.copied ? t(lang, "copied") : t(lang, "copy")}
+        </button>
+      </div>
+
+      {snap.status === "connecting" && <p className="text-center text-muted">{t(lang, "connecting")}</p>}
+      {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
+      {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
+
+      <div className="grid grid-cols-2 gap-2">
+        {snap.seats.map((seat) => (
+          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={props.onMic} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card bg-primary px-2 text-sm font-semibold text-bg">
+          {snap.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+          {snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}
+        </button>
+        <button type="button" onClick={props.onCam} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card bg-primary px-2 text-sm font-semibold text-bg">
+          {snap.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+          {snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}
+        </button>
+        <button type="button" onClick={props.onLeave} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card border border-line text-sm text-fg">
+          <LogOut className="size-4" />
+          {t(lang, "leave")}
+        </button>
+      </div>
+
+      {snap.status === "in-room" && snap.phase === "lobby" && snap.isHost && (
+        <>
+          {props.settings}
+          {!props.canStart && <p className="text-center text-sm text-muted">{t(lang, "needPlayers", { n: props.need })}</p>}
+          <Btn disabled={!props.canStart} onClick={props.onStart}>{t(lang, "startGame")}</Btn>
+        </>
+      )}
+      {snap.status === "in-room" && snap.phase === "lobby" && !snap.isHost && <p className="text-center text-muted">{t(lang, "waiting")}</p>}
+      {snap.status === "in-room" && snap.phase === "lobby" && !snap.isHost && <p className="text-center text-sm text-muted">{t(lang, "hostPicks")}</p>}
+
+      {snap.role && snap.phase !== "results" && snap.phase !== "lobby" && (
+        <div className="rounded-card border border-line bg-surface p-5 text-center">
+          {props.hideRole ? (
+            <p className="text-muted">{t(lang, "hide")}</p>
+          ) : snap.role.kind === "imposter" ? (
+            <>
+              <p className="text-3xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
+              <p className="mt-1 text-sm text-muted">{t(lang, "categoryLabel")}: {snap.role.category}</p>
+            </>
+          ) : snap.role.word ? (
+            <>
+              <p className="text-4xl font-bold">{snap.role.word}</p>
+              <p className="mt-1 text-sm text-muted">{snap.role.category}</p>
+            </>
+          ) : (
+            <p className="text-muted">{t(lang, "receiving")}</p>
+          )}
+          <button type="button" onClick={props.onHide} className="mx-auto mt-3 inline-flex min-h-11 items-center gap-2 text-sm text-primary">
+            {props.hideRole ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+            {props.hideRole ? t(lang, "show") : t(lang, "hide")}
+          </button>
+        </div>
+      )}
+
+      {snap.phase === "roles" && (
+        <>
+          <p className="text-center text-sm text-muted">{snap.seats.filter((s) => s.ready).length}/{snap.seats.length} {t(lang, "ready")}</p>
+          <Btn disabled={!roleReady || iAmReady} onClick={props.onReady}>{iAmReady ? t(lang, "readyBang") : t(lang, "ready")}</Btn>
+          {snap.isHost && <Btn tone="surface" onClick={props.onForce}>{t(lang, "forceDiscuss")}</Btn>}
+        </>
+      )}
+
+      {snap.phase === "discuss" && (
+        <div className="text-center">
+          <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
+          <p className={`my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "text-danger" : "text-primary"}`}>{clock(props.left)}</p>
+          <p className="mb-3 text-sm text-muted">{t(lang, "discussHint")}</p>
+          {snap.isHost && <Btn onClick={props.onSkip}>{t(lang, "skipVote")}</Btn>}
+        </div>
+      )}
+
+      {snap.phase === "vote" && !snap.myVote && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-center text-xl font-bold text-primary">{t(lang, "who")}</h2>
+          <p className="text-center text-sm text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
+          {snap.seats.map((seat) => {
+            const self = seat.id === snap.selfId;
+            const on = props.picks.includes(seat.id);
+            return (
+              <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-11 items-center gap-3 rounded-card border px-3 ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
+                <AlienFace src={faces.get(seat.id) ?? ""} className="size-9 rounded-full" />
+                {self ? t(lang, "you") : seat.name}
+              </button>
+            );
+          })}
+          <Btn disabled={props.picks.length !== snap.k} onClick={props.onVote}>{t(lang, "vote")}</Btn>
+        </div>
+      )}
+
+      {snap.phase === "vote" && snap.myVote && (
+        <p className="text-center text-muted">{t(lang, "votedWait", { n: snap.votesIn, m: snap.voters || snap.seats.length })}</p>
+      )}
+
+      {snap.phase === "results" && snap.results && (
+        <ResultBlock
+          lang={lang}
+          crewWins={snap.results.crewWins}
+          inconclusive={snap.results.inconclusive}
+          word={snap.results.word ?? (snap.role?.kind === "crew" ? snap.role.word : null) ?? "—"}
+          category={snap.results.category}
+          imposterNames={snap.results.imposters.map((imposter) => ({ name: imposter.name, src: faces.get(imposter.id) ?? "" }))}
+          rows={snap.results.tally}
+          accused={snap.results.accused}
+          faces={faces}
+          onAgain={snap.isHost ? props.onAgain : undefined}
+        />
+      )}
+    </section>
+  );
+}
+
+function ResultBlock({
+  lang,
+  crewWins,
+  inconclusive,
+  word,
+  category,
+  imposterNames,
+  rows,
+  accused,
+  faces,
+  onAgain,
+}: {
+  lang: Lang;
+  crewWins: boolean;
+  inconclusive: boolean;
+  word: string | null;
+  category: string;
+  imposterNames: { name: string; src: string }[];
+  rows: { id: string; name: string; votes: number }[];
+  accused: string[];
+  faces: Map<string, string>;
+  onAgain?: () => void;
+}) {
+  return (
+    <section className="pt-6">
+      <h2 className={`text-center text-3xl font-extrabold ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
+      {inconclusive && <p className="mt-2 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
+      <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
+      <div className="mt-2 flex flex-wrap justify-center gap-3">
+        {imposterNames.map((imposter) => (
+          <span key={imposter.name} className="flex flex-col items-center gap-1">
+            {imposter.src && <AlienFace src={imposter.src} className="size-16 rounded-full border-2 border-danger" />}
+            <span className="text-sm font-semibold">{imposter.name}</span>
+          </span>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-sm text-muted">{t(lang, "theWord")}</p>
+      <p className="text-center text-2xl font-bold">{word ?? "—"}</p>
+      <p className="text-center text-sm text-muted">{category}</p>
+      {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
+      {onAgain && <div className="mt-4"><Btn onClick={onAgain}>{t(lang, "playAgain")}</Btn></div>}
+    </section>
+  );
+}

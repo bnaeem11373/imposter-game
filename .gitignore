@@ -1,0 +1,11 @@
+node_modules
+dist
+.output
+.nitro
+.vercel
+.env
+.env.*
+.grok
+screenshots
+artifacts
+*.log
