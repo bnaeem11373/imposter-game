@@ -262,6 +262,7 @@ export function GameApp() {
   }, [online.snap?.phase]);
 
   const min = k + 2;
+  const onlineMin = k + 1;
   const faces = assignPortraits(players.map((player) => ({ key: player, name: player })));
   const map = wordMap(lang, cats);
   const readyLocal = players.length >= min && Object.keys(map).length > 0;
@@ -434,8 +435,8 @@ export function GameApp() {
           picks={picks}
           setPicks={setPicks}
           copied={copied}
-          canStart={snap.seats.length >= min && Object.keys(map).length > 0}
-          need={min}
+          canStart={snap.seats.length >= onlineMin && Object.keys(map).length > 0}
+          need={onlineMin}
           settings={settings}
           onCopy={() => void copyCode()}
           onLeave={online.leave}

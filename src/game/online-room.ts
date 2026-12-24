@@ -347,7 +347,7 @@ export class OnlineRoom {
     if (!this.isHost || this.phase !== "lobby") return;
     const ids = this.roster.map((p) => p.id);
     const keys = Object.keys(opts.categories).filter((c) => (opts.categories[c]?.length ?? 0) > 0);
-    if (ids.length < opts.k + 2 || keys.length === 0) return;
+    if (ids.length < opts.k + 1 || keys.length === 0) return;
     const category = keys[Math.floor(Math.random() * keys.length)]!;
     const words = opts.categories[category]!;
     const imposterIds = shuffle(ids).slice(0, opts.k);
