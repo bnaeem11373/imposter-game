@@ -128,15 +128,19 @@ function updateReadyCount() {
   const count = Object.values(ready).filter(Boolean).length;
   $('readyCount').textContent = count + '/' + roster.length + ' ready';
 }
+function callAll() {
+  if (!stream || !camOn) return;
+  Object.keys(conns).forEach(id => { if (id !== peer.id) peer.call(id, stream); });
+}
 
 function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } hideVid(peer.id); }
 async function startStream() {
   if (stream) return;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: camOn, audio: micOn }); updateCam(); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: camOn, audio: micOn }); updateCam(); callAll(); }
   catch (e) { alert('Camera/mic denied'); }
 }
 $('micBtn').onclick = async () => { micOn = !micOn; $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off'; (micOn || camOn) ? await startStream() : stopStream(); };
-$('camBtn').onclick = async () => { camOn = !camOn; $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off'; (camOn || micOn) ? await startStream() : stopStream(); updateCam(); };
+$('camBtn').onclick = async () => { camOn = !camOn; $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off'; (camOn || micOn) ? await startStream() : stopStream(); updateCam(); if (camOn) callAll(); };
 
 function onConn(conn) {
   conns[conn.peer] = conn;
