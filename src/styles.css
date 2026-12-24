@@ -444,10 +444,16 @@
 .pick-name,
 .pick-label { position: relative; z-index: 1; }
 .pick-kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.34em;
+  font-size: 1rem;
+  letter-spacing: 0;
+  line-height: 2;
   color: var(--color-muted);
   animation: reveal-word 0.4s ease 0.12s both;
+}
+.pick-kicker-en {
+  font-size: 0.72rem;
+  letter-spacing: 0.34em;
+  line-height: 1.4;
 }
 .pick-face {
   position: relative;
@@ -463,15 +469,18 @@
 .pick-name {
   max-width: 100%;
   overflow: hidden;
+  font-family: Outfit, "Noto Nastaliq Urdu", "Noto Sans Arabic", sans-serif;
   font-size: clamp(2.6rem, 13vw, 4.2rem);
   font-weight: 800;
-  line-height: 0.95;
+  line-height: 1.25;
   text-overflow: ellipsis;
+  unicode-bidi: isolate;
   animation: reveal-word 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.34s both;
 }
 .pick-label {
-  font-size: 0.82rem;
+  font-size: 1.05rem;
   font-weight: 700;
+  line-height: 2;
   color: var(--color-primary);
   animation: reveal-word 0.45s ease 0.48s both;
 }

@@ -687,9 +687,9 @@ function GhostCall({ lang, name, portrait, children }: { lang: Lang; name: strin
       <span className="float-face">
         <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="pick-ghost" />
       </span>
-      <p className={`pick-kicker ${lang === "en" ? "uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
+      <p className={`pick-kicker ${lang === "en" ? "pick-kicker-en uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
       <AlienFace src={portrait} className="pick-face" />
-      <p className="pick-name">{name}</p>
+      <p className="pick-name" dir="auto">{name}</p>
       <p className={`pick-label ${lang === "en" ? "pick-label-en uppercase" : ""}`}>{t(lang, "speaksFirst")}</p>
       {children ? <div className="relative z-10 mt-3 w-full max-w-xs">{children}</div> : null}
     </section>
