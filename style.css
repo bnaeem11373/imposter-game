@@ -61,7 +61,8 @@ h1 { font-size: 1.6rem; color: #7dd3fc; text-shadow: 0 0 20px rgba(56, 189, 248,
 #controls { display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; margin: 0.5rem 0; }
 #controls button { padding: 0.5rem 0.8rem; background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 8px; font-size: 0.85rem; }
 #startGameBtn { margin-top: 0.8rem; }
-input { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 0.8rem; font-size: 16px !important; width: 100%; margin-bottom: 0.6rem; }
+input { background: rgba(8, 30, 55, 0.85); color: #e0f7ff; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 0.8rem; font-size: 16px !important; width: 100%; margin-bottom: 0.6rem; -webkit-appearance: none; appearance: none; touch-action: manipulation; -webkit-user-select: text; user-select: text; }
+input:focus { outline: none; border-color: #38bdf8; }
 .or { text-align: center; margin: 0.8rem 0; opacity: 0.55; }
 .hint { text-align: center; opacity: 0.7; margin-top: 0.4rem; font-size: 0.85rem; }
 #intro { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #0c2340 0%, #020a14 100%); display: flex; align-items: center; justify-content: center; z-index: 100; animation: fadeOut 0.5s ease 2.4s forwards; }
