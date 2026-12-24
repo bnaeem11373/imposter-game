@@ -8,9 +8,10 @@ const CATEGORIES = {
   Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers']
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
-const KV_PREFIX = 'imposter-room-';
+const KV = 'https://api.keyval.org';
+const PRE = 'imposter-room-';
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', myColor = COLORS[0], peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
+let localStream = null, peer = null, roomCode = '', fullPeerId = '', isHost = false, onlinePlayers = [], myName = '', peers = {}, votes = {}, timerInterval = null, camOn = false, micOn = false;
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -94,29 +95,28 @@ $('finishVote').onclick = () => {
 };
 $('playAgain').onclick = () => { $('voteSection').classList.add('hidden'); $('home').classList.remove('hidden'); votes = {}; };
 
-// Online + short codes
-function genShortCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let c = '';
-  for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
-  return c;
+function genCode() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
 }
-async function saveRoom(shortCode, peerId) {
-  const url = 'https://api.keyval.org/set/' + KV_PREFIX + shortCode + '/' + encodeURIComponent(peerId);
-  try {
-    const res = await fetch(url);
-    const j = await res.json();
-    console.log('Saved room', shortCode, j);
-    if (j.status !== 'SUCCESS') console.warn('Save failed', j);
-  } catch (e) { console.error('KV save error', e); }
+async function saveCode(code, peerId) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(KV + '/set/' + PRE + code + '/' + encodeURIComponent(peerId));
+      const j = await r.json();
+      if (j.status === 'SUCCESS') return true;
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 400));
+  }
+  return false;
 }
-async function lookupRoom(shortCode) {
+async function getCode(code) {
   try {
-    const res = await fetch('https://api.keyval.org/get/' + KV_PREFIX + shortCode);
-    const j = await res.json();
-    console.log('Lookup', shortCode, j);
+    const r = await fetch(KV + '/get/' + PRE + code);
+    const j = await r.json();
     return j.val || null;
-  } catch (e) { console.error('Lookup error', e); return null; }
+  } catch (e) { return null; }
 }
 
 function makeAlien(seed) {
@@ -132,13 +132,13 @@ function addVideo(stream, label, muted) {
   const v = document.createElement('video');
   v.srcObject = stream; v.autoplay = true; v.playsInline = true; v.muted = muted;
   v.style.display = camOn ? 'block' : 'none';
-  const alienDiv = document.createElement('div');
-  alienDiv.innerHTML = makeAlien((label || 'X').charCodeAt(0) + (label || '').length);
-  alienDiv.style.display = camOn ? 'none' : 'block';
-  const tag = document.createElement('div');
-  tag.className = 'name-tag'; tag.textContent = label;
-  wrap.append(v, alienDiv, tag);
-  wrap._v = v; wrap._a = alienDiv;
+  const a = document.createElement('div');
+  a.innerHTML = makeAlien((label || 'X').charCodeAt(0) + (label || '').length);
+  a.style.display = camOn ? 'none' : 'block';
+  const t = document.createElement('div');
+  t.className = 'name-tag'; t.textContent = label;
+  wrap.append(v, a, t);
+  wrap._v = v; wrap._a = a;
   $('videos').appendChild(wrap);
 }
 function updateCam() {
@@ -153,7 +153,7 @@ async function getMedia() {
     localStream.getVideoTracks().forEach(t => t.enabled = false);
     localStream.getAudioTracks().forEach(t => t.enabled = false);
     addVideo(localStream, myName, true);
-  } catch (e) { console.warn('No media'); }
+  } catch (e) {}
 }
 $('micBtn').onclick = () => { if (!localStream) return getMedia().then(() => $('micBtn').click()); micOn = !micOn; localStream.getAudioTracks().forEach(t => t.enabled = micOn); $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off'; };
 $('camBtn').onclick = () => { if (!localStream) return getMedia().then(() => $('camBtn').click()); camOn = !camOn; localStream.getVideoTracks().forEach(t => t.enabled = camOn); $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off'; updateCam(); };
@@ -170,13 +170,14 @@ function handleConn(conn) {
 }
 function handleCall(call) { call.answer(localStream); call.on('stream', s => addVideo(s, peers[call.peer]?.name || 'Player', false)); }
 
-$('createOnline').onclick = async () => {
+$('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
   peer = new Peer();
   peer.on('open', async id => {
     fullPeerId = id;
-    roomCode = genShortCode();
-    await saveRoom(roomCode, id);
+    roomCode = genCode();
+    const ok = await saveCode(roomCode, id);
+    if (!ok) return alert('Could not create room code. Try again.');
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
@@ -190,22 +191,22 @@ $('joinOnline').onclick = async () => {
   if (!input) return alert('Enter room code');
   if (input.includes('?ROOM=')) input = input.split('?ROOM=')[1];
   if (input.includes('?room=')) input = input.split('?room=')[1];
-  let targetId = input;
+  let target = input;
   if (input.length === 6) {
-    targetId = await lookupRoom(input);
-    if (!targetId) return alert('Room not found. Check the code and try again.');
+    target = await getCode(input);
+    if (!target) return alert('Room not found. Make sure the host is still in the room and the code is correct.');
   }
   peer = new Peer();
   peer.on('open', id => {
-    const conn = peer.connect(targetId);
+    const conn = peer.connect(target);
     conn.on('open', () => {
       conn.send({ type: 'join', peerId: id, name: myName });
-      peers[targetId] = { conn };
-      fullPeerId = targetId;
-      roomCode = input.length === 6 ? input : input.slice(0, 6);
+      peers[target] = { conn };
+      fullPeerId = target;
+      roomCode = input.length === 6 ? input : 'JOINED';
       showOnline();
     });
-    conn.on('error', () => alert('Could not connect. Host may have left.'));
+    conn.on('error', () => alert('Could not connect. The host may have left the room.'));
     peer.on('call', handleCall);
   });
 };
@@ -224,6 +225,5 @@ $('leaveBtn').onclick = () => location.reload();
 function showRole(role, word, cat) {
   $('roleDisplay').innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
 }
-const params = new URLSearchParams(location.search);
-if (params.get('room')) { $('tabOnline').click(); $('joinCode').value = params.get('room'); }
+const p = new URLSearchParams(location.search); if (p.get('room')) { $('tabOnline').click(); $('joinCode').value = p.get('room'); }
 init();
