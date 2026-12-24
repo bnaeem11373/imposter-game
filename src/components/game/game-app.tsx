@@ -156,6 +156,57 @@ function AlienFace({ src, className }: { src: string; className: string }) {
   return <img src={src} alt="" className={`object-cover ${className}`} />;
 }
 
+function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const live = stream?.getAudioTracks().some((track) => track.readyState === "live") ?? false;
+    if (!on || !stream || !live) return;
+    const ctx = new AudioContext();
+    const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.45;
+    source.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    let frame = 0;
+    let smooth = 0;
+    const tick = () => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = ((data[i] ?? 128) - 128) / 128;
+        sum += v * v;
+      }
+      smooth = smooth * 0.55 + Math.sqrt(sum / data.length) * 0.45;
+      const level = Math.min(1, Math.max(0, (smooth - 0.025) * 8));
+      const el = ref.current;
+      if (el) {
+        el.style.setProperty("--lvl", level.toFixed(3));
+        el.classList.toggle("talking", level > 0.08);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const kick = () => void ctx.resume();
+    kick();
+    document.addEventListener("pointerdown", kick);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", kick);
+      source.disconnect();
+      void ctx.close();
+    };
+  }, [stream, on]);
+  if (!on) return null;
+  return (
+    <span ref={ref} className="voice-meter" aria-hidden>
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
+
 function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -180,6 +231,7 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
+      <VoiceMeter stream={seat.stream} on={seat.mic} />
     </div>
   );
 }

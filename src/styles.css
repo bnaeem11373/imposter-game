@@ -245,6 +245,30 @@
 .ready-dot {
   animation: ready-pulse 1.3s ease-in-out infinite;
 }
+.voice-meter {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+.voice-meter.talking { opacity: 1; }
+.voice-meter i {
+  display: block;
+  width: 3px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--color-good);
+  transform: scaleY(0.25);
+  transform-origin: bottom center;
+}
+.voice-meter.talking i:nth-child(1) { transform: scaleY(calc(0.3 + var(--lvl) * 0.45)); }
+.voice-meter.talking i:nth-child(2) { transform: scaleY(calc(0.4 + var(--lvl) * 0.7)); }
+.voice-meter.talking i:nth-child(3) { transform: scaleY(calc(0.28 + var(--lvl) * 0.5)); }
 
 @keyframes stage-in {
   from { opacity: 0; transform: translateY(18px); }
