@@ -77,9 +77,22 @@
   }
 }
 
+  html,
+  body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    overflow: hidden;
+  }
 .app-shell {
+  position: fixed;
+  top: var(--vv-top, 0px);
+  right: 0;
+  left: 0;
+  width: 100%;
   height: var(--app-h, 100svh);
   max-height: var(--app-h, 100svh);
+  margin-inline: auto;
 }
 
 .splash {

@@ -314,31 +314,32 @@ export function GameApp() {
   }, []);
 
   useEffect(() => {
-    const hold = (event: FocusEvent) => {
-      const field = event.target;
-      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
-      const main = field.closest("main");
-      const top = main instanceof HTMLElement ? main.scrollTop : 0;
-      const pin = () => {
-        window.scrollTo(0, 0);
-        document.documentElement.scrollTop = 0;
-        document.body.scrollTop = 0;
-        if (main instanceof HTMLElement) main.scrollTop = top;
-      };
-      pin();
-      requestAnimationFrame(pin);
-      window.setTimeout(pin, 60);
-      window.setTimeout(pin, 280);
+    const root = document.documentElement;
+    const shell = () => document.querySelector("main");
+    let frozen = 0;
+    let keyboard = false;
+    root.style.setProperty("--app-h", `${window.innerHeight}px`);
+    const resist = () => {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const open = vv.height < window.innerHeight - 80;
+      const main = shell();
+      if (open && !keyboard) {
+        keyboard = true;
+        frozen = main instanceof HTMLElement ? main.scrollTop : 0;
+      } else if (!open) {
+        keyboard = false;
+      }
+      root.style.setProperty("--vv-top", `${vv.offsetTop}px`);
+      window.scrollTo(0, 0);
+      if (open && main instanceof HTMLElement) main.scrollTop = frozen;
     };
-    document.addEventListener("focusin", hold);
-    const lock = () => {
-      document.documentElement.style.setProperty("--app-h", `${window.innerHeight}px`);
-    };
-    lock();
-    window.addEventListener("orientationchange", lock);
+    resist();
+    window.visualViewport?.addEventListener("resize", resist);
+    window.visualViewport?.addEventListener("scroll", resist);
     return () => {
-      document.removeEventListener("focusin", hold);
-      window.removeEventListener("orientationchange", lock);
+      window.visualViewport?.removeEventListener("resize", resist);
+      window.visualViewport?.removeEventListener("scroll", resist);
     };
   }, []);
 
@@ -534,7 +535,7 @@ export function GameApp() {
           </div>
 
           {mode === "local" ? (
-            <section className="flex flex-1 flex-col justify-evenly gap-4 py-2">
+            <section className="flex flex-col gap-4 py-2">
               <p className="text-xs tracking-widest text-muted">{players.length} {t(lang, "players")}</p>
               <div className="flex flex-wrap gap-2">
                 {players.map((player) => (
@@ -557,7 +558,7 @@ export function GameApp() {
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
             </section>
           ) : (
-            <section className="flex flex-1 flex-col justify-evenly gap-4 py-2">
+            <section className="flex flex-col gap-4 py-2">
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
               {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
               <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
@@ -571,7 +572,7 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="mt-4 flex flex-col gap-2">
+          <div className="mt-auto flex flex-col gap-2 pt-4">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
             {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
@@ -913,7 +914,7 @@ function OnlineScreen(props: {
   const showCall = snap.phase === "discuss" && !!firstSeat && seenCall !== firstSeat.id;
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col justify-between gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex items-center justify-between gap-2 pr-14">
         <div className="min-w-0">
           <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
