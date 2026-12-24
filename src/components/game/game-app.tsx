@@ -95,13 +95,13 @@ function Btn({
 }
 
 function useLeft(endsAt: number | null) {
-  const [now, setNow] = useState(() => Date.now());
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (!endsAt) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => setTick((n) => n + 1), 200);
     return () => clearInterval(id);
   }, [endsAt]);
-  return endsAt ? Math.max(0, endsAt - now) : 0;
+  return endsAt ? Math.max(0, endsAt - Date.now()) : 0;
 }
 
 function errText(lang: Lang, code: RoomSnap["error"]) {
@@ -210,14 +210,15 @@ export function GameApp() {
     document.body.classList.toggle("dim", dim);
   }, [lang, dim]);
 
+  const discussEnds = local?.step === "discuss" ? local.endsAt : null;
   useEffect(() => {
-    if (!local || local.step !== "discuss" || !local.endsAt) return;
-    const delay = Math.max(0, local.endsAt - Date.now());
+    if (!discussEnds) return;
+    const delay = Math.max(0, discussEnds - Date.now());
     const id = setTimeout(() => {
       setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "reveal", endsAt: null } : cur));
     }, delay);
     return () => clearTimeout(id);
-  }, [local]);
+  }, [discussEnds]);
 
   useEffect(() => {
     if (online.snap?.phase === "vote") setPicks([]);
@@ -571,7 +572,7 @@ function LocalScreen({
     return (
       <section key="discuss" className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
         <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
-        <p className={`text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
+        <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
         <Btn onClick={() => patch({ step: "reveal", endsAt: null })}>{t(lang, "revealNow")}</Btn>
       </section>
@@ -704,7 +705,7 @@ function OnlineScreen(props: {
       {snap.phase === "discuss" && (
         <div key="discuss" className="stage-in text-center">
           <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
-          <p className={`my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(props.left)}</p>
+          <p className={`clock my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(props.left)}</p>
           <p className="mb-3 text-sm text-muted">{t(lang, "discussHint")}</p>
           {snap.isHost && <Btn onClick={props.onSkip}>{t(lang, "skipVote")}</Btn>}
         </div>

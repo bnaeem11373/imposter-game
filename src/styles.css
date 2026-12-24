@@ -194,6 +194,11 @@
   animation: role-flip 0.48s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   transform-origin: center top;
 }
+.clock {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  min-width: 4.2ch;
+}
 .clock-urgent {
   animation: clock-pulse 0.7s ease-in-out infinite;
 }
