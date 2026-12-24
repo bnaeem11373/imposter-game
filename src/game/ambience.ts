@@ -47,10 +47,28 @@ function ensure() {
   return ctx;
 }
 
-export function setAmbience(on: boolean) {
+let musicLevel = 0.35;
+let voiceLevel = 1;
+const voiceListeners = new Set<(level: number) => void>();
+
+export function setMusicVolume(level: number) {
+  musicLevel = Math.min(1, Math.max(0, level));
   const audio = ensure();
   if (!audio || !master) return;
   void audio.resume();
   master.gain.cancelScheduledValues(audio.currentTime);
-  master.gain.setTargetAtTime(on ? 0.22 : 0, audio.currentTime, 0.5);
+  master.gain.setTargetAtTime(musicLevel, audio.currentTime, 0.15);
+}
+
+export function setVoiceVolume(level: number) {
+  voiceLevel = Math.min(1, Math.max(0, level));
+  voiceListeners.forEach((fn) => fn(voiceLevel));
+}
+
+export function watchVoice(fn: (level: number) => void) {
+  voiceListeners.add(fn);
+  fn(voiceLevel);
+  return () => {
+    voiceListeners.delete(fn);
+  };
 }

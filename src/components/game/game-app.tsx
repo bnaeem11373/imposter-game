@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Share, Sun, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
-import { setAmbience } from "@/game/ambience";
+import { setMusicVolume, setVoiceVolume, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 
 type Step = "pass" | "seen" | "table" | "discuss" | "reveal";
@@ -220,9 +220,13 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
     }
     if (audio) {
       audio.srcObject = self ? null : seat.stream;
+      audio.volume = 1;
       if (seat.stream && !self) void audio.play().catch(() => {});
     }
   }, [seat.stream, self]);
+  useEffect(() => watchVoice((level) => {
+    if (audioRef.current) audioRef.current.volume = level;
+  }), []);
   const show = Boolean(seat.stream) && seat.cam;
   return (
     <div className="tile-in relative aspect-square overflow-hidden rounded-card border border-line bg-bg" style={{ animationDelay: `${delay * 60}ms` }}>
@@ -278,7 +282,10 @@ export function GameApp() {
   const [copied, setCopied] = useState(false);
   const [hideRole, setHideRole] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
-  const [music, setMusic] = useState(true);
+  const [musicVol, setMusicVol] = useState(0.35);
+  const [voiceVol, setVoiceVol] = useState(1);
+  const [voiceWorks, setVoiceWorks] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const [installed, setInstalled] = useState(false);
   const online = useOnline();
@@ -307,11 +314,18 @@ export function GameApp() {
 
   const installPrompt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
-    const on = localStorage.getItem("imposterMusic") !== "0";
-    setMusic(on);
-    const start = () => {
-      if (localStorage.getItem("imposterMusic") !== "0") setAmbience(true);
-    };
+    const savedMusic = Number(localStorage.getItem("imposterMusicVol"));
+    const musicLevel = Number.isFinite(savedMusic) ? Math.min(1, Math.max(0, savedMusic)) : (localStorage.getItem("imposterMusic") === "0" ? 0 : 0.35);
+    const savedVoice = Number(localStorage.getItem("imposterVoiceVol"));
+    const voiceLevel = Number.isFinite(savedVoice) ? Math.min(1, Math.max(0, savedVoice)) : 1;
+    setMusicVol(musicLevel);
+    setVoiceVol(voiceLevel);
+    setVoiceVolume(voiceLevel);
+    const probe = document.createElement("audio");
+    probe.volume = 0.4;
+    const iosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    setVoiceWorks(!iosDevice && Math.abs(probe.volume - 0.4) < 0.05);
+    const start = () => setMusicVolume(Number(localStorage.getItem("imposterMusicVol") ?? String(musicLevel)));
     document.addEventListener("pointerdown", start);
     const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setInstalled(ios || window.matchMedia("(display-mode: standalone)").matches);
@@ -326,11 +340,16 @@ export function GameApp() {
     };
   }, []);
 
-  function toggleMusic() {
-    const next = !music;
-    setMusic(next);
-    localStorage.setItem("imposterMusic", next ? "1" : "0");
-    setAmbience(next);
+  function changeMusic(level: number) {
+    setMusicVol(level);
+    localStorage.setItem("imposterMusicVol", String(level));
+    setMusicVolume(level);
+  }
+
+  function changeVoice(level: number) {
+    setVoiceVol(level);
+    localStorage.setItem("imposterVoiceVol", String(level));
+    setVoiceVolume(level);
   }
 
   async function addHome() {
@@ -471,18 +490,8 @@ export function GameApp() {
 
       {!local && !(snap && snap.status !== "error") && (
         <>
-          <header className="mb-4 flex items-center justify-between gap-2">
+          <header className="mb-4 pe-12">
             <h1 className="text-2xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
-            <div className="flex items-center gap-1">
-              {(["en", "ur", "ar"] as const).map((item) => (
-                <button key={item} type="button" onClick={() => changeLang(item)} className={`min-h-11 min-w-11 rounded-full border px-2 text-sm ${lang === item ? "border-primary bg-surface text-primary" : "border-line text-muted"}`}>
-                  {item === "en" ? "EN" : item === "ur" ? "اردو" : "عربي"}
-                </button>
-              ))}
-              <button type="button" aria-label={dim ? "Lighten" : "Dim"} className="grid size-11 place-items-center rounded-full border border-line text-primary" onClick={() => { const next = !dim; setDim(next); localStorage.setItem("imposterDim", next ? "1" : "0"); }}>
-                {dim ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </button>
-            </div>
           </header>
 
           <div className="mb-4 grid grid-cols-2 gap-2">
@@ -605,9 +614,39 @@ export function GameApp() {
         </div>
       )}
 
+      {settingsOpen && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-bg/90 p-4">
+          <div className="w-full max-w-sm rounded-card border border-line bg-surface p-5">
+            <h2 className="mb-4 text-xl font-bold text-primary">{t(lang, "settings")}</h2>
+            <div className="mb-4 flex gap-2">
+              {(["en", "ur", "ar"] as const).map((item) => (
+                <button key={item} type="button" onClick={() => changeLang(item)} className={`min-h-11 flex-1 rounded-card border px-2 text-sm ${lang === item ? "border-primary bg-primary text-bg" : "border-line text-muted"}`}>
+                  {item === "en" ? "EN" : item === "ur" ? "اردو" : "عربي"}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="mb-4 flex min-h-11 w-full items-center justify-between rounded-card border border-line px-3 text-sm" onClick={() => { const next = !dim; setDim(next); localStorage.setItem("imposterDim", next ? "1" : "0"); }}>
+              <span>{t(lang, "darkMode")}</span>
+              {dim ? <Moon className="size-4 text-primary" /> : <Sun className="size-4 text-muted" />}
+            </button>
+            <label className="mb-4 block text-sm">
+              <span className="mb-2 flex justify-between"><span>{t(lang, "musicVolume")}</span><span className="text-muted">{Math.round(musicVol * 100)}</span></span>
+              <input type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => changeMusic(Number(e.target.value) / 100)} className="w-full accent-[var(--color-primary)]" />
+            </label>
+            {voiceWorks && (
+              <label className="mb-4 block text-sm">
+                <span className="mb-2 flex justify-between"><span>{t(lang, "playerVolume")}</span><span className="text-muted">{Math.round(voiceVol * 100)}</span></span>
+                <input type="range" min={0} max={100} value={Math.round(voiceVol * 100)} onChange={(e) => changeVoice(Number(e.target.value) / 100)} className="w-full accent-[var(--color-primary)]" />
+              </label>
+            )}
+            <Btn onClick={() => setSettingsOpen(false)}>{t(lang, "gotIt")}</Btn>
+          </div>
+        </div>
+      )}
+
       {!splash && (
-        <button type="button" aria-label={music ? t(lang, "musicOn") : t(lang, "musicOff")} className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={toggleMusic}>
-          {music ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
+          <Settings className="size-4" />
         </button>
       )}
     </main>
@@ -798,7 +837,7 @@ function OnlineScreen(props: {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 pe-12">
         <div>
           <p className="text-xs tracking-widest text-muted">{t(lang, "roomCode")}</p>
           <p className="text-2xl font-extrabold tracking-widest text-primary">{snap.code || "······"}</p>

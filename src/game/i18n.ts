@@ -106,6 +106,10 @@ const STR = {
     musicOff: "Music off",
     addHome: "Add to Home Screen",
     addHomeHelp: "Tap Share, then Add to Home Screen.",
+    settings: "Settings",
+    darkMode: "Dark mode",
+    musicVolume: "Game music",
+    playerVolume: "Player audio",
   },
   ur: {
     onePhone: "ایک فون",
@@ -185,6 +189,10 @@ const STR = {
     musicOff: "موسیقی بند",
     addHome: "ہوم اسکرین پر شامل کریں",
     addHomeHelp: "شیئر دبائیں، پھر ہوم اسکرین پر شامل کریں۔",
+    settings: "سیٹنگز",
+    darkMode: "ڈارک موڈ",
+    musicVolume: "گیم موسیقی",
+    playerVolume: "کھلاڑی کی آواز",
   },
   ar: {
     onePhone: "هاتف واحد",
@@ -264,6 +272,10 @@ const STR = {
     musicOff: "الموسيقى متوقفة",
     addHome: "أضف إلى الشاشة الرئيسية",
     addHomeHelp: "اضغط مشاركة، ثم أضف إلى الشاشة الرئيسية.",
+    settings: "الإعدادات",
+    darkMode: "الوضع الداكن",
+    musicVolume: "موسيقى اللعبة",
+    playerVolume: "صوت اللاعبين",
   },
 } as const;
 
