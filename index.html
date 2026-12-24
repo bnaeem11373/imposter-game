@@ -6,41 +6,18 @@
   <meta name="theme-color" content="#0d2137">
   <title>Imposter</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
   <div id="intro">
     <div class="intro-content">
       <svg class="intro-logo" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <filter id="ghostGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="5" result="blur"/>
-            <feMerge>
-              <feMergeNode in="blur"/>
-              <feMergeNode in="SourceGraphic"/>
-            </feMerge>
-          </filter>
-        </defs>
-        <!-- Ghost body - taller, less rounded, wavy bottom -->
-        <path d="M100 15
-                 C 70 15, 45 40, 40 80
-                 L 38 160
-                 L 50 175
-                 L 65 155
-                 L 80 180
-                 L 100 155
-                 L 120 180
-                 L 135 155
-                 L 150 175
-                 L 162 160
-                 L 160 80
-                 C 155 40, 130 15, 100 15 Z" fill="rgba(255,255,255,0.9)" filter="url(#ghostGlow)"/>
-        <!-- Eyes -->
+        <defs><filter id="ghostGlow"><feGaussianBlur stdDeviation="5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <path d="M100 15 C70 15 45 40 40 80 L38 160 L50 175 L65 155 L80 180 L100 155 L120 180 L135 155 L150 175 L162 160 L160 80 C155 40 130 15 100 15Z" fill="rgba(255,255,255,0.9)" filter="url(#ghostGlow)"/>
         <ellipse cx="72" cy="85" rx="10" ry="12" fill="#020a14"/>
         <ellipse cx="128" cy="85" rx="10" ry="12" fill="#020a14"/>
-        <!-- Mouth -->
-        <path d="M 80 120 Q 100 135, 120 120" fill="none" stroke="#020a14" stroke-width="4" stroke-linecap="round"/>
+        <path d="M80 120 Q100 135 120 120" fill="none" stroke="#020a14" stroke-width="4" stroke-linecap="round"/>
       </svg>
       <h1 class="intro-title">IMPOSTER</h1>
       <p class="intro-sub">Find the Imposter</p>
@@ -57,9 +34,7 @@
         <button id="tabOnline">Online</button>
       </div>
       <div id="localMode">
-        <div class="players-header">
-          <span id="playerCount">0 PLAYERS</span>
-        </div>
+        <div class="players-header"><span id="playerCount">0 PLAYERS</span></div>
         <div id="playerList" class="player-list"></div>
         <div class="add-player">
           <input type="text" id="newPlayer" placeholder="Add player" maxlength="20">
@@ -91,7 +66,6 @@
           <p><strong>One Phone:</strong> Pass the phone around. Each player sees the secret word (or that they're the Imposter).</p>
           <p><strong>Online:</strong> Join a room with a link. Camera & mic start off. Discuss, then vote.</p>
           <p><strong>Goal:</strong> Crew find the Imposter. Imposter blend in and avoid detection.</p>
-          <p>Hint is shown to the Imposter. Vote carefully!</p>
         </div>
         <button id="closeRules" class="big-btn">Got it</button>
       </div>
@@ -133,21 +107,24 @@
       </div>
     </div>
     <section id="onlineRoom" class="hidden">
-      <div class="room-header">
-        <span>Room: <strong id="displayRoom"></strong></span>
-        <button id="copyLink">Copy Link</button>
-        <button id="startOnline" class="hidden">Start Game</button>
+      <div class="online-top">
+        <div class="room-header">
+          <span>Room: <strong id="displayRoom"></strong></span>
+          <button id="copyLink">Copy Link</button>
+        </div>
+        <div id="videos" class="videos"></div>
+        <div id="controls">
+          <button id="micBtn">Mic Off</button>
+          <button id="camBtn">Camera Off</button>
+          <button id="leaveBtn">Leave</button>
+        </div>
       </div>
-      <div id="videos" class="videos"></div>
-      <div id="roleDisplay" class="role hidden"></div>
-      <div id="controls">
-        <button id="micBtn">Mic Off</button>
-        <button id="camBtn">Camera Off</button>
-        <button id="leaveBtn">Leave</button>
+      <div class="online-bottom">
+        <div id="roleDisplay" class="role-card">Waiting for game to start...</div>
       </div>
     </section>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
