@@ -9,7 +9,7 @@ const CATEGORIES = {
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myName = '', names = {}, conns = {}, camOn = false, micOn = false, ready = {};
+let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myName = '', names = {}, conns = {}, camOn = false, micOn = false, ready = {}, called = {};
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -128,19 +128,46 @@ function updateReadyCount() {
   const count = Object.values(ready).filter(Boolean).length;
   $('readyCount').textContent = count + '/' + roster.length + ' ready';
 }
-function callAll() {
+function sendStream() {
   if (!stream || !camOn) return;
-  Object.keys(conns).forEach(id => { if (id !== peer.id) peer.call(id, stream); });
+  Object.keys(conns).forEach(id => {
+    if (id !== peer.id && !called[id]) {
+      called[id] = true;
+      peer.call(id, stream);
+    }
+  });
 }
 
-function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } hideVid(peer.id); }
+function stopStream() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  hideVid(peer.id);
+  called = {};
+}
 async function startStream() {
   if (stream) return;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: camOn, audio: micOn }); updateCam(); callAll(); }
-  catch (e) { alert('Camera/mic denied'); }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    stream.getVideoTracks().forEach(t => t.enabled = camOn);
+    stream.getAudioTracks().forEach(t => t.enabled = micOn);
+    updateCam();
+    sendStream();
+  } catch (e) { alert('Camera/mic denied'); }
 }
-$('micBtn').onclick = async () => { micOn = !micOn; $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off'; (micOn || camOn) ? await startStream() : stopStream(); };
-$('camBtn').onclick = async () => { camOn = !camOn; $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off'; (camOn || micOn) ? await startStream() : stopStream(); updateCam(); if (camOn) callAll(); };
+$('micBtn').onclick = async () => {
+  micOn = !micOn;
+  $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off';
+  if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
+  else if (micOn || camOn) await startStream();
+};
+$('camBtn').onclick = async () => {
+  camOn = !camOn;
+  $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off';
+  if (stream) {
+    stream.getVideoTracks().forEach(t => t.enabled = camOn);
+    updateCam();
+    if (camOn) sendStream();
+  } else if (camOn || micOn) await startStream();
+};
 
 function onConn(conn) {
   conns[conn.peer] = conn;
@@ -150,7 +177,7 @@ function onConn(conn) {
       if (!document.getElementById('s-' + conn.peer)) slot(conn.peer, d.name);
       if (!roster.find(p => p.id === conn.peer)) roster.push({ id: conn.peer, name: d.name });
       conn.send({ type: 'welcome', name: myName });
-      if (stream && camOn) peer.call(conn.peer, stream);
+      if (stream && camOn) { called[conn.peer] = true; peer.call(conn.peer, stream); }
       updateStart();
     }
     if (d.type === 'welcome') { setName(conn.peer, d.name); if (!document.getElementById('s-' + conn.peer)) slot(conn.peer, d.name); }
@@ -159,8 +186,15 @@ function onConn(conn) {
   });
 }
 function onCall(call) {
-  call.answer(stream);
-  call.on('stream', s => { if (!document.getElementById('s-' + call.peer)) slot(call.peer, names[call.peer] || 'Player'); showVid(call.peer, s); });
+  call.answer(stream || null);
+  call.on('stream', s => {
+    if (!document.getElementById('s-' + call.peer)) slot(call.peer, names[call.peer] || 'Player');
+    showVid(call.peer, s);
+    if (stream && camOn && !called[call.peer]) {
+      called[call.peer] = true;
+      peer.call(call.peer, stream);
+    }
+  });
 }
 function updateStart() { $('startGameBtn').classList.toggle('hidden', !(isHost && roster.length >= 2)); }
 
