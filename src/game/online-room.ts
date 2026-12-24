@@ -80,11 +80,11 @@ export function cleanName(raw: string): string {
   return raw.replace(/[<>\u0000-\u001F]/g, "").trim().slice(0, 20);
 }
 
-export function roomLink(code: string): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set("room", code);
-  url.hash = "";
-  return url.toString();
+export function roomCodeFrom(raw: string): string {
+  const text = raw.trim();
+  const fromQuery = text.match(/[?&]room=([a-z0-9]+)/i)?.[1];
+  const source = fromQuery ?? text;
+  return source.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 }
 
 function makeCode(): string {
@@ -281,7 +281,7 @@ export class OnlineRoom {
 
   async join(name: string, code: string) {
     this.name = cleanName(name) || "Player";
-    this.code = code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+    this.code = roomCodeFrom(code);
     this.isHost = false;
     this.keepCode = false;
     this.status = "connecting";

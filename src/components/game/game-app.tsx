@@ -3,7 +3,7 @@ import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Su
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
-import { cleanName, OnlineRoom, roomLink, type RoomSnap, type Seat } from "@/game/online-room";
+import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 
 type Step = "pass" | "seen" | "table" | "discuss" | "reveal";
 
@@ -304,9 +304,19 @@ export function GameApp() {
     return cleaned;
   }
 
-  async function copyLink() {
+  async function copyCode() {
     if (!snap?.code) return;
-    await navigator.clipboard.writeText(roomLink(snap.code));
+    try {
+      await navigator.clipboard.writeText(snap.code);
+    } catch {
+      const el = document.createElement("textarea");
+      el.value = snap.code;
+      el.setAttribute("readonly", "");
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      el.remove();
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   }
@@ -402,7 +412,7 @@ export function GameApp() {
               <Btn onClick={() => { const n = remember(name); online.create(n || (lang === "ar" ? "المضيف" : lang === "ur" ? "ہوسٹ" : "Host")); }}>{snap?.status === "connecting" ? t(lang, "connecting") : t(lang, "createRoom")}</Btn>
               <p className="text-center text-sm text-muted">{t(lang, "or")}</p>
               <label className="sr-only" htmlFor="code">{t(lang, "roomCode")}</label>
-              <input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              <input id="code" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code); } }} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
               <Btn tone="surface" onClick={() => online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code)}>{t(lang, "joinRoom")}</Btn>
             </section>
           )}
@@ -427,7 +437,7 @@ export function GameApp() {
           canStart={snap.seats.length >= min && Object.keys(map).length > 0}
           need={min}
           settings={settings}
-          onCopy={() => void copyLink()}
+          onCopy={() => void copyCode()}
           onLeave={online.leave}
           onMic={() => online.mic(!snap.micOn)}
           onCam={() => online.cam(!snap.camOn)}
