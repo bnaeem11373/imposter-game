@@ -1,6 +1,29 @@
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let beat: ReturnType<typeof setInterval> | null = null;
+let step = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+const PHRASE = [220, 261.63, 329.63, 293.66, 246.94, 196];
+
+function tone(freq: number, seconds: number, amount: number) {
+  if (!ctx || !master) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  filter.type = "lowpass";
+  filter.frequency.value = 900;
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(amount, now + 0.6);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(master);
+  osc.start(now);
+  osc.stop(now + seconds + 0.05);
+}
 
 function ensure() {
   if (ctx) return ctx;
@@ -10,56 +33,17 @@ function ensure() {
   master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
-
-  const drone = (freq: number, type: OscillatorType, amount: number) => {
-    const osc = ctx!.createOscillator();
-    const gain = ctx!.createGain();
-    const filter = ctx!.createBiquadFilter();
-    osc.type = type;
-    osc.frequency.value = freq;
-    filter.type = "lowpass";
-    filter.frequency.value = 220;
-    gain.gain.value = amount;
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(master!);
-    osc.start();
+  tone(110, 12, 0.16);
+  tone(164.81, 12, 0.08);
+  const play = () => {
+    tone(110, 8, 0.1);
+    tone(164.81, 8, 0.05);
+    const note = PHRASE[step % PHRASE.length] ?? 220;
+    step += 1;
+    tone(note, 3.4, 0.22);
   };
-  drone(55, "sine", 0.22);
-  drone(82.5, "triangle", 0.05);
-  drone(110, "sine", 0.03);
-
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const noise = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  noise.buffer = buffer;
-  noise.loop = true;
-  filter.type = "lowpass";
-  filter.frequency.value = 280;
-  gain.gain.value = 0.012;
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(master);
-  noise.start();
-
-  const pulse = () => {
-    if (!ctx || !master) return;
-    const osc = ctx.createOscillator();
-    const hit = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 46;
-    hit.gain.setValueAtTime(0.0001, ctx.currentTime);
-    hit.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.03);
-    hit.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
-    osc.connect(hit);
-    hit.connect(master);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.5);
-  };
-  beat = setInterval(pulse, 3200);
+  play();
+  timer = setInterval(play, 3600);
   return ctx;
 }
 
@@ -68,8 +52,5 @@ export function setAmbience(on: boolean) {
   if (!audio || !master) return;
   void audio.resume();
   master.gain.cancelScheduledValues(audio.currentTime);
-  master.gain.setTargetAtTime(on ? 0.03 : 0, audio.currentTime, 0.4);
-  if (!on && beat) {
-    /* keep the clock, the master gain is what silences it */
-  }
+  master.gain.setTargetAtTime(on ? 0.22 : 0, audio.currentTime, 0.5);
 }
