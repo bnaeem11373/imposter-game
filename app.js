@@ -99,21 +99,22 @@ function genCode() {
   return s;
 }
 async function saveCode(code, peerId) {
-  const url = 'https://api.keyval.org/set/imposter-' + code + '/' + peerId;
+  const safeId = peerId.replace(/[^a-zA-Z0-9]/g, '');
+  const url = 'https://api.keyval.org/set/imp-' + code + '/' + safeId;
   try {
     const r = await fetch(url);
     const j = await r.json();
-    console.log('SAVE', code, j);
-    return j.status === 'SUCCESS';
-  } catch (e) { console.error('SAVE ERR', e); return false; }
+    if (j.status === 'SUCCESS') return true;
+    alert('Save failed: ' + JSON.stringify(j));
+    return false;
+  } catch (e) { alert('Save error: ' + e.message); return false; }
 }
 async function getCode(code) {
   try {
-    const r = await fetch('https://api.keyval.org/get/imposter-' + code);
+    const r = await fetch('https://api.keyval.org/get/imp-' + code);
     const j = await r.json();
-    console.log('GET', code, j);
     return j.val || null;
-  } catch (e) { console.error('GET ERR', e); return null; }
+  } catch (e) { return null; }
 }
 
 function makeAlien(seed) {
@@ -174,7 +175,7 @@ $('createOnline').onclick = () => {
     fullPeerId = id;
     roomCode = genCode();
     const saved = await saveCode(roomCode, id);
-    if (!saved) { alert('Failed to create room. Please try again.'); return; }
+    if (!saved) return;
     isHost = true;
     onlinePlayers = [{ id, name: myName }];
     showOnline();
@@ -191,7 +192,7 @@ $('joinOnline').onclick = async () => {
   let target = input;
   if (input.length === 6) {
     target = await getCode(input);
-    if (!target) return alert('Room "' + input + '" not found. Host must stay in the room.');
+    if (!target) return alert('Room not found: ' + input);
   }
   peer = new Peer();
   peer.on('open', id => {
@@ -203,7 +204,7 @@ $('joinOnline').onclick = async () => {
       roomCode = input.length === 6 ? input : 'JOINED';
       showOnline();
     });
-    conn.on('error', e => alert('Connection failed. Host may have left.'));
+    conn.on('error', () => alert('Could not connect.'));
     peer.on('call', handleCall);
   });
 };
