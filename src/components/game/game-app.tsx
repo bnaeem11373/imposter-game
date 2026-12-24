@@ -439,6 +439,65 @@ export function GameApp() {
   );
 }
 
+const SPARKS: [string, string, string][] = [
+  ["-92px", "-130px", "var(--color-danger)"],
+  ["110px", "-120px", "var(--color-primary)"],
+  ["-130px", "-20px", "var(--color-fg)"],
+  ["140px", "10px", "var(--color-danger)"],
+  ["-40px", "-160px", "var(--color-primary)"],
+  ["48px", "-150px", "var(--color-fg)"],
+  ["-150px", "70px", "var(--color-primary)"],
+  ["150px", "80px", "var(--color-danger)"],
+  ["0px", "-170px", "var(--color-danger)"],
+  ["70px", "120px", "var(--color-primary)"],
+];
+
+function RevealBurst({
+  title,
+  tone,
+  people,
+  wordLabel,
+  word,
+  category,
+  children,
+}: {
+  title: string;
+  tone: "danger" | "good" | "primary";
+  people: { name: string; src: string }[];
+  wordLabel: string;
+  word: string;
+  category: string;
+  children?: ReactNode;
+}) {
+  const toneClass = tone === "good" ? "text-good" : tone === "primary" ? "text-primary" : "text-danger";
+  const face = people.length > 2 ? "size-24" : people.length > 1 ? "size-36" : "size-48";
+  return (
+    <section className="reveal-screen -mx-4 -my-4 min-h-dvh">
+      <span className="reveal-flash" />
+      <span className="reveal-ring" />
+      <span className="reveal-ring reveal-ring-2" />
+      {SPARKS.map(([x, y, color], index) => (
+        <span key={index} className="reveal-spark" style={{ ["--x" as string]: x, ["--y" as string]: y, background: color, animationDelay: `${index * 25}ms` }} />
+      ))}
+      <h2 className={`reveal-title uppercase ${toneClass}`}>{title}</h2>
+      <div className="relative z-10 flex flex-wrap items-end justify-center gap-5">
+        {people.map((person, index) => (
+          <span key={person.name} className="reveal-face flex flex-col items-center gap-2" style={{ animationDelay: `${0.08 + index * 0.14}s` }}>
+            {person.src ? <AlienFace src={person.src} className={`face-glow-danger ${face} rounded-full border-4 border-danger object-cover`} /> : null}
+            <span className="max-w-36 truncate text-lg font-extrabold">{person.name}</span>
+          </span>
+        ))}
+      </div>
+      <div className="reveal-word relative z-10 w-full rounded-card border border-danger bg-surface px-4 py-6">
+        <p className="text-xs tracking-[0.35em] text-muted">{wordLabel}</p>
+        <p className="mt-2 break-words text-[clamp(2rem,10vw,3.25rem)] font-extrabold leading-none">{word}</p>
+        <p className="mt-3 text-sm font-semibold text-primary">{category}</p>
+      </div>
+      {children ? <div className="relative z-10 w-full">{children}</div> : null}
+    </section>
+  );
+}
+
 function LocalScreen({
   lang,
   round,
@@ -520,22 +579,16 @@ function LocalScreen({
   }
 
   return (
-    <section key="reveal" className="stage-in pt-6">
-      <h2 className="text-center text-3xl font-extrabold text-primary">{t(lang, "revealTitle")}</h2>
-      <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
-      <div className="mt-2 flex flex-wrap justify-center gap-3">
-        {round.imposters.map((imposter, index) => (
-          <span key={imposter} className="pop-in flex flex-col items-center gap-1" style={{ animationDelay: `${index * 90}ms` }}>
-            <AlienFace src={faces.get(imposter) ?? ""} className="face-glow-danger size-16 rounded-full border-2 border-danger" />
-            <span className="text-sm font-semibold">{imposter}</span>
-          </span>
-        ))}
-      </div>
-      <p className="mt-4 text-center text-sm text-muted">{t(lang, "theWord")}</p>
-      <p className="text-center text-2xl font-bold">{round.word}</p>
-      <p className="text-center text-sm text-muted">{round.category}</p>
-      <div className="mt-4"><Btn onClick={onHome}>{t(lang, "playAgain")}</Btn></div>
-    </section>
+    <RevealBurst
+      title={t(lang, "revealTitle")}
+      tone="danger"
+      people={round.imposters.map((imposter) => ({ name: imposter, src: faces.get(imposter) ?? "" }))}
+      wordLabel={t(lang, "theWord")}
+      word={round.word}
+      category={round.category}
+    >
+      <Btn onClick={onHome}>{t(lang, "playAgain")}</Btn>
+    </RevealBurst>
   );
 }
 
@@ -721,23 +774,17 @@ function ResultBlock({
   onAgain?: () => void;
 }) {
   return (
-    <section className="stage-in pt-6">
-      <h2 className={`text-center text-3xl font-extrabold ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
-      {inconclusive && <p className="mt-2 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
-      <p className="mt-4 text-center text-sm text-muted">{t(lang, "impostersWere")}</p>
-      <div className="mt-2 flex flex-wrap justify-center gap-3">
-        {imposterNames.map((imposter, index) => (
-          <span key={imposter.name} className="pop-in flex flex-col items-center gap-1" style={{ animationDelay: `${index * 90}ms` }}>
-            {imposter.src && <AlienFace src={imposter.src} className="face-glow-danger size-16 rounded-full border-2 border-danger" />}
-            <span className="text-sm font-semibold">{imposter.name}</span>
-          </span>
-        ))}
-      </div>
-      <p className="mt-3 text-center text-sm text-muted">{t(lang, "theWord")}</p>
-      <p className="text-center text-2xl font-bold">{word ?? "—"}</p>
-      <p className="text-center text-sm text-muted">{category}</p>
+    <RevealBurst
+      title={crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}
+      tone={crewWins ? "good" : "danger"}
+      people={imposterNames}
+      wordLabel={t(lang, "theWord")}
+      word={word ?? "—"}
+      category={category}
+    >
+      {inconclusive && <p className="mb-3 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
       {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
       {onAgain && <div className="mt-4"><Btn onClick={onAgain}>{t(lang, "playAgain")}</Btn></div>}
-    </section>
+    </RevealBurst>
   );
 }

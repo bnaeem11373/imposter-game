@@ -246,6 +246,99 @@
   50% { transform: scale(1.35); opacity: 0.65; }
 }
 
+.reveal-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  overflow: hidden;
+  padding: 1.75rem 1rem 2rem;
+  text-align: center;
+  animation: reveal-shake 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.reveal-flash,
+.reveal-ring,
+.reveal-spark {
+  pointer-events: none;
+}
+.reveal-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--color-danger) 75%, white), transparent 62%);
+  animation: reveal-flash 0.75s ease-out both;
+}
+.reveal-ring {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 8rem;
+  height: 8rem;
+  margin: -4rem 0 0 -4rem;
+  border: 3px solid var(--color-danger);
+  border-radius: 999px;
+  animation: reveal-ring 0.95s ease-out both;
+}
+.reveal-ring-2 {
+  border-color: var(--color-primary);
+  animation-delay: 0.16s;
+}
+.reveal-spark {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin: -0.25rem 0 0 -0.25rem;
+  border-radius: 999px;
+  animation: reveal-spark 0.8s ease-out both;
+}
+.reveal-title {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(2.4rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 0.95;
+  animation: reveal-boom 0.45s cubic-bezier(0.15, 0.9, 0.2, 1.2) both;
+}
+.reveal-face {
+  animation: reveal-boom 0.55s cubic-bezier(0.15, 0.9, 0.2, 1.25) both;
+}
+.reveal-word {
+  animation: reveal-word 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.42s both;
+}
+@keyframes reveal-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes reveal-ring {
+  0% { opacity: 0.95; transform: scale(0.15); }
+  100% { opacity: 0; transform: scale(7); }
+}
+@keyframes reveal-spark {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.3); }
+}
+@keyframes reveal-shake {
+  0%, 100% { transform: none; }
+  12% { transform: translate(-7px, 2px); }
+  24% { transform: translate(6px, -3px); }
+  36% { transform: translate(-4px, 1px); }
+  48% { transform: translate(3px, -1px); }
+  60% { transform: none; }
+}
+@keyframes reveal-boom {
+  0% { opacity: 0; transform: scale(0.12) rotate(-10deg); }
+  62% { opacity: 1; transform: scale(1.16) rotate(3deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes reveal-word {
+  from { opacity: 0; transform: translateY(28px) scale(0.86); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
