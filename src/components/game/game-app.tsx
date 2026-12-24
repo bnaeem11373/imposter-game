@@ -799,7 +799,9 @@ function LocalScreen({
     const allSeen = round.players.every((player) => looked.has(player));
     return (
       <section className="stage-in flex min-h-0 flex-1 flex-col gap-3">
-        <h2 className="text-2xl font-bold text-primary">{t(lang, "tapName")}</h2>
+        <p className="look-kicker">{t(lang, "eyesOnly")}</p>
+        <h2 className="text-3xl font-extrabold">{t(lang, "tapName")}</h2>
+        <p className="text-sm text-muted">{t(lang, "tapHint")}</p>
         <div className="flex flex-col gap-2">
           {round.players.map((player, index) => {
             const done = looked.has(player);
@@ -809,11 +811,12 @@ function LocalScreen({
                 type="button"
                 disabled={done}
                 onClick={() => patch({ step: "seen", index })}
-                className={`flex min-h-16 items-center gap-3 rounded-card border px-3 text-start ${done ? "border-line bg-surface/50 text-muted" : "border-line bg-surface"}`}
+                className={`look-row flex min-h-16 items-center gap-3 rounded-card border px-3 text-start ${done ? "look-done border-line bg-surface/40 text-muted" : "look-live border-primary bg-surface"}`}
+                style={{ animationDelay: `${index * 70}ms` }}
               >
-                <AlienFace src={faces.get(player) ?? ""} className={`size-12 rounded-full border-2 ${done ? "border-line opacity-50" : "border-primary"}`} />
+                <AlienFace src={faces.get(player) ?? ""} className={`size-12 rounded-full border-2 ${done ? "border-line" : "face-glow border-primary"}`} />
                 <span dir="auto" className="min-w-0 flex-1 truncate text-xl font-bold">{player}</span>
-                {done ? <Check className="size-5 shrink-0 text-good" /> : null}
+                {done ? <Check className="look-seal size-5 shrink-0 text-good" /> : null}
               </button>
             );
           })}
@@ -831,19 +834,22 @@ function LocalScreen({
   if (round.step === "seen") {
     return (
       <section key={`seen-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        <AlienFace src={faces.get(name) ?? ""} className="face-glow size-20 rounded-full border-2 border-primary" />
+        <p dir="auto" className="text-lg font-bold">{name}</p>
         <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
           {imp ? (
             <>
-              <p className="text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
+              <p className="secret-word secret-hot text-5xl font-extrabold text-danger">{t(lang, "imposter").toUpperCase()}</p>
               <p className="mt-2 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
             </>
           ) : (
             <>
-              <p className="text-6xl font-extrabold leading-tight">{round.word}</p>
+              <p dir="auto" className="secret-word text-6xl font-extrabold leading-tight">{round.word}</p>
               <p className="mt-2 text-muted">{round.category}</p>
             </>
           )}
         </div>
+        <p className="text-sm text-muted">{t(lang, "quiet")}</p>
         <Btn onClick={() => {
           const seen = round.seen.includes(name) ? round.seen : [...round.seen, name];
           patch({ step: "pass", seen });
