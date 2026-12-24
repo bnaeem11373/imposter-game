@@ -313,6 +313,27 @@ export function GameApp() {
     };
   }, []);
 
+  useEffect(() => {
+    const hold = (event: FocusEvent) => {
+      const field = event.target;
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+      const main = field.closest("main");
+      const top = main instanceof HTMLElement ? main.scrollTop : 0;
+      const pin = () => {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        if (main instanceof HTMLElement) main.scrollTop = top;
+      };
+      pin();
+      requestAnimationFrame(pin);
+      window.setTimeout(pin, 60);
+      window.setTimeout(pin, 280);
+    };
+    document.addEventListener("focusin", hold);
+    return () => document.removeEventListener("focusin", hold);
+  }, []);
+
   const installPrompt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
     const savedMusic = Number(localStorage.getItem("imposterMusicVol"));
@@ -466,7 +487,7 @@ export function GameApp() {
   );
 
   return (
-    <main className="mx-auto flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <main className="mx-auto flex h-svh max-h-svh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">

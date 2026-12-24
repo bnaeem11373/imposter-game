@@ -15,14 +15,19 @@
 }
 
 @layer base {
-  html,
+  html {
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   body {
     height: 100%;
     overflow: hidden;
     background: var(--color-bg);
     color: var(--color-fg);
-  }
-  body {
     font-family: var(--font-sans);
     overscroll-behavior: none;
   }
@@ -61,8 +66,9 @@
     cursor: pointer;
   }
   input,
-  button {
-    font: inherit;
+  textarea,
+  select {
+    font-size: 16px;
   }
   button,
   a,
