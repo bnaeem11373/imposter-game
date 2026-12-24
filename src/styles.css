@@ -77,6 +77,11 @@
   }
 }
 
+.app-shell {
+  height: var(--app-h, 100svh);
+  max-height: var(--app-h, 100svh);
+}
+
 .splash {
   position: fixed;
   inset: 0;

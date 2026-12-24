@@ -331,7 +331,15 @@ export function GameApp() {
       window.setTimeout(pin, 280);
     };
     document.addEventListener("focusin", hold);
-    return () => document.removeEventListener("focusin", hold);
+    const lock = () => {
+      document.documentElement.style.setProperty("--app-h", `${window.innerHeight}px`);
+    };
+    lock();
+    window.addEventListener("orientationchange", lock);
+    return () => {
+      document.removeEventListener("focusin", hold);
+      window.removeEventListener("orientationchange", lock);
+    };
   }, []);
 
   const installPrompt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
@@ -487,7 +495,7 @@ export function GameApp() {
   );
 
   return (
-    <main className="mx-auto flex h-svh max-h-svh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
