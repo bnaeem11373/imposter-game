@@ -340,19 +340,20 @@ export function GameApp() {
   );
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-md px-4 py-4">
+    <main className="mx-auto flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
-            <span className="splash-smoke" aria-hidden>
-              <span />
-              <span />
-              <span />
-              <span />
-            </span>
             <span className="splash-glow" />
             <span className="splash-float">
               <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="splash-ghost" />
+              <span className="splash-smoke" aria-hidden>
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+              </span>
             </span>
           </span>
           <h1 className="splash-word" dir="ltr">
@@ -529,7 +530,7 @@ function RevealBurst({
   const toneClass = tone === "good" ? "text-good" : tone === "primary" ? "text-primary" : "text-danger";
   const face = people.length > 2 ? "size-24" : people.length > 1 ? "size-36" : "size-48";
   return (
-    <section className="reveal-screen -mx-4 -my-4 min-h-dvh">
+    <section className="reveal-screen -mx-4 min-h-0 flex-1">
       <span className="reveal-flash" />
       <span className="reveal-ring" />
       <span className="reveal-ring reveal-ring-2" />
@@ -577,7 +578,7 @@ function LocalScreen({
 
   if (round.step === "pass") {
     return (
-      <section key={`pass-${name}`} className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key={`pass-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <span className="pop-in">
           <span className="float-face inline-block">
             <AlienFace src={faces.get(name) ?? ""} className="face-glow size-36 rounded-full border-2 border-primary" />
@@ -593,7 +594,7 @@ function LocalScreen({
   if (round.step === "seen") {
     const last = round.index >= round.players.length - 1;
     return (
-      <section key={`seen-${name}`} className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key={`seen-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
           {imp ? (
             <>
@@ -616,7 +617,7 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <section key="table" className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key="table" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <h2 className="text-3xl font-extrabold text-primary">{t(lang, "startGame")}</h2>
         <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
@@ -626,7 +627,7 @@ function LocalScreen({
 
   if (round.step === "discuss") {
     return (
-      <section key="discuss" className="stage-in flex min-h-[80vh] flex-col items-center justify-center gap-4 text-center">
+      <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
