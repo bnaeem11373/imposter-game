@@ -938,16 +938,32 @@ export class OnlineRoom {
 
   private async capture(audio: boolean, video: boolean): Promise<MediaStream | null> {
     if (!navigator.mediaDevices?.getUserMedia) return null;
-    const tries: MediaStreamConstraints[] = [{ audio, video }];
+    const audioLive = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, latency: 0 } as MediaTrackConstraints;
+    const videoLive: MediaTrackConstraints = { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } };
+    const tries: MediaStreamConstraints[] = [{ audio: audio ? audioLive : false, video: video ? videoLive : false }];
+    if (audio || video) tries.push({ audio, video });
     if (audio && video) tries.push({ audio: true, video: false }, { audio: false, video: true });
     for (const constraints of tries) {
       try {
-        return await navigator.mediaDevices.getUserMedia(constraints);
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        for (const track of stream.getAudioTracks()) track.contentHint = "speech";
+        for (const track of stream.getVideoTracks()) track.contentHint = "motion";
+        return stream;
       } catch {
         /* try the next shape */
       }
     }
     return null;
+  }
+
+  private tune(call: MediaConnection) {
+    const pc = call.peerConnection;
+    if (!pc) return;
+    for (const receiver of pc.getReceivers()) {
+      const live = receiver as RTCRtpReceiver & { playoutDelayHint?: number; jitterBufferTarget?: number };
+      live.playoutDelayHint = 0;
+      live.jitterBufferTarget = 0;
+    }
   }
 
   private publish() {
@@ -967,7 +983,9 @@ export class OnlineRoom {
 
   private wireCall(id: string, call: MediaConnection, outbound: boolean) {
     if (outbound) this.outbound.set(id, call);
+    this.tune(call);
     call.on("stream", (stream) => {
+      this.tune(call);
       const prev = this.remotes.get(id);
       if (prev && prev.getAudioTracks().length > 0 && stream.getAudioTracks().length === 0) return;
       this.remotes.set(id, stream);

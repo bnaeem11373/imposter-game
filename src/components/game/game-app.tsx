@@ -157,17 +157,25 @@ function AlienFace({ src, className }: { src: string; className: string }) {
 }
 
 function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
-  const ref = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.srcObject = seat.stream;
-    if (seat.stream) void el.play().catch(() => {});
-  }, [seat.stream]);
+    const video = videoRef.current;
+    const audio = audioRef.current;
+    if (video) {
+      video.srcObject = seat.stream;
+      if (seat.stream) void video.play().catch(() => {});
+    }
+    if (audio) {
+      audio.srcObject = self ? null : seat.stream;
+      if (seat.stream && !self) void audio.play().catch(() => {});
+    }
+  }, [seat.stream, self]);
   const show = Boolean(seat.stream) && seat.cam;
   return (
     <div className="tile-in relative aspect-square overflow-hidden rounded-card border border-line bg-bg" style={{ animationDelay: `${delay * 60}ms` }}>
-      <video ref={ref} autoPlay playsInline muted={self} className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
+      <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
+      <audio ref={audioRef} autoPlay playsInline />
       {!show && <AlienFace src={portrait} className="size-full" />}
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
@@ -347,9 +355,10 @@ export function GameApp() {
             <span className="splash-glow" />
             <span className="splash-float">
               <span className="splash-smoke" aria-hidden>
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-left" />
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-right" />
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-b.png?v=1`} alt="" className="smoke-low" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left smoke-low" />
+                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right smoke-low" />
               </span>
               <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="splash-ghost" />
             </span>
