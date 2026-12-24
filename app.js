@@ -9,7 +9,7 @@ const CATEGORIES = {
 };
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
 let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
-let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myName = '', names = {}, conns = {}, camOn = false, micOn = false;
+let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myName = '', names = {}, conns = {}, camOn = false, micOn = false, ready = {};
 const $ = id => document.getElementById(id);
 
 function init() {
@@ -19,6 +19,8 @@ function init() {
   $('rulesBtn').onclick = () => $('rulesModal').classList.remove('hidden');
   $('closeRules').onclick = () => $('rulesModal').classList.add('hidden');
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
+  const saved = localStorage.getItem('imposterName');
+  if (saved) $('onlineName').value = saved;
 }
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
@@ -109,14 +111,23 @@ function slot(id, name) {
   names[id] = name;
   const w = document.createElement('div');
   w.className = 'video-wrap'; w.id = 's-' + id;
-  w.innerHTML = '<div class="alien-portrait">' + alien((name||'X').charCodeAt(0)) + '</div><video autoplay playsinline' + (id === peer.id ? ' muted' : '') + ' style="display:none"></video><div class="name-tag">' + name + '</div>';
-  w._a = w.querySelector('.alien-portrait'); w._v = w.querySelector('video'); w._t = w.querySelector('.name-tag');
+  w.innerHTML = '<div class="alien-portrait">' + alien((name||'X').charCodeAt(0)) + '</div><video autoplay playsinline' + (id === peer.id ? ' muted' : '') + ' style="display:none"></video><div class="name-tag">' + name + '</div><div class="ready-dot hidden"></div>';
+  w._a = w.querySelector('.alien-portrait'); w._v = w.querySelector('video'); w._t = w.querySelector('.name-tag'); w._r = w.querySelector('.ready-dot');
   $('videos').appendChild(w);
 }
 function setName(id, name) { names[id] = name; const s = document.getElementById('s-' + id); if (s) s._t.textContent = name; }
 function showVid(id, s) { const el = document.getElementById('s-' + id); if (!el || !s) return; el._v.srcObject = s; el._v.style.display = 'block'; el._a.style.display = 'none'; }
 function hideVid(id) { const el = document.getElementById('s-' + id); if (!el) return; el._v.style.display = 'none'; el._a.style.display = 'flex'; }
 function updateCam() { camOn && stream ? showVid(peer.id, stream) : hideVid(peer.id); }
+function setReady(id, isReady) {
+  ready[id] = isReady;
+  const s = document.getElementById('s-' + id);
+  if (s && s._r) s._r.classList.toggle('hidden', !isReady);
+}
+function updateReadyCount() {
+  const count = Object.values(ready).filter(Boolean).length;
+  $('readyCount').textContent = count + '/' + roster.length + ' ready';
+}
 
 function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } hideVid(peer.id); }
 async function startStream() {
@@ -139,7 +150,8 @@ function onConn(conn) {
       updateStart();
     }
     if (d.type === 'welcome') { setName(conn.peer, d.name); if (!document.getElementById('s-' + conn.peer)) slot(conn.peer, d.name); }
-    if (d.type === 'role') showRole(d.role, d.word, d.category);
+    if (d.type === 'role') { showRole(d.role, d.word, d.category); $('readyBtn').classList.remove('hidden'); }
+    if (d.type === 'ready') { setReady(conn.peer, true); updateReadyCount(); }
   });
 }
 function onCall(call) {
@@ -150,6 +162,7 @@ function updateStart() { $('startGameBtn').classList.toggle('hidden', !(isHost &
 
 $('createOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Host';
+  localStorage.setItem('imposterName', myName);
   roomCode = genCode();
   peer = new Peer(roomCode);
   peer.on('open', id => {
@@ -161,6 +174,7 @@ $('createOnline').onclick = () => {
 };
 $('joinOnline').onclick = () => {
   myName = $('onlineName').value.trim() || 'Player';
+  localStorage.setItem('imposterName', myName);
   const code = $('joinCode').value.trim().toLowerCase();
   if (!code) return alert('Enter room code');
   peer = new Peer();
@@ -171,7 +185,7 @@ $('joinOnline').onclick = () => {
     conn.on('open', () => { conn.send({ type: 'hello', name: myName }); roomCode = code; showOnline(); slot(id, myName); });
     conn.on('data', d => {
       if (d.type === 'welcome') { setName(code, d.name); if (!document.getElementById('s-' + code)) slot(code, d.name); }
-      if (d.type === 'role') showRole(d.role, d.word, d.category);
+      if (d.type === 'role') { showRole(d.role, d.word, d.category); $('readyBtn').classList.remove('hidden'); }
     });
     conn.on('error', () => alert('Could not join'));
     peer.on('call', onCall);
@@ -180,9 +194,17 @@ $('joinOnline').onclick = () => {
 function showOnline() {
   $('home').classList.add('hidden'); $('onlineRoom').classList.remove('hidden');
   $('displayRoom').textContent = roomCode; $('roleDisplay').textContent = 'Waiting for game to start...';
+  $('readyBtn').classList.add('hidden');
 }
 $('copyLink').onclick = () => { navigator.clipboard.writeText(roomCode); alert('Copied: ' + roomCode); };
 $('leaveBtn').onclick = () => { stopStream(); location.reload(); };
+$('readyBtn').onclick = () => {
+  setReady(peer.id, true);
+  $('readyBtn').textContent = 'Ready!';
+  $('readyBtn').disabled = true;
+  Object.values(conns).forEach(c => c.send({ type: 'ready' }));
+  updateReadyCount();
+};
 $('startGameBtn').onclick = () => {
   if (!isHost || roster.length < 2) return;
   const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
@@ -191,12 +213,17 @@ $('startGameBtn').onclick = () => {
   const imps = shuffled.slice(0, Math.min(impostersCount, shuffled.length - 1)).map(p => p.id);
   roster.forEach(p => {
     const isImp = imps.includes(p.id);
-    p.id === peer.id ? showRole(isImp ? 'imposter' : 'crew', word, cat) : conns[p.id]?.send({ type: 'role', role: isImp ? 'imposter' : 'crew', word, category: cat });
+    if (p.id === peer.id) { showRole(isImp ? 'imposter' : 'crew', word, cat); $('readyBtn').classList.remove('hidden'); }
+    else conns[p.id]?.send({ type: 'role', role: isImp ? 'imposter' : 'crew', word, category: cat });
   });
   $('startGameBtn').classList.add('hidden');
+  $('readyCount').classList.remove('hidden');
 };
 function showRole(role, word, cat) {
-  $('roleDisplay').innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
+  const el = $('roleDisplay');
+  el.classList.add('role-reveal');
+  el.innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
+  setTimeout(() => el.classList.remove('role-reveal'), 600);
 }
 const p = new URLSearchParams(location.search); if (p.get('room')) { $('tabOnline').click(); $('joinCode').value = p.get('room'); }
 init();
