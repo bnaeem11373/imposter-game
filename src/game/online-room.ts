@@ -38,6 +38,7 @@ export type RoomSnap = {
   phase: Phase;
   role: RoleView | null;
   discussEndsAt: number | null;
+  firstId: string | null;
   myVote: string[] | null;
   votesIn: number;
   voters: number;
@@ -58,7 +59,7 @@ type Wire =
   | { t: "secret"; word: string }
   | { t: "ready" }
   | { t: "ready-set"; ids: string[] }
-  | { t: "phase"; phase: "discuss" | "vote" | "lobby"; remainingMs?: number; notice?: "left" }
+  | { t: "phase"; phase: "discuss" | "vote" | "lobby"; remainingMs?: number; notice?: "left"; firstId?: string }
   | { t: "vote"; picks: string[] }
   | { t: "progress"; votesIn: number; voters: number }
   | {
@@ -148,6 +149,7 @@ function parseWire(raw: unknown): Wire | null {
         phase: m.phase,
         remainingMs: typeof m.remainingMs === "number" ? m.remainingMs : undefined,
         notice: m.notice === "left" ? "left" : undefined,
+        firstId: typeof m.firstId === "string" ? m.firstId : undefined,
       };
     case "vote": {
       const picks = strs(m.picks);
@@ -245,6 +247,7 @@ export class OnlineRoom {
   private phase: Phase = "lobby";
   private role: RoleView | null = null;
   private discussEndsAt: number | null = null;
+  private firstId: string | null = null;
   private discussMs = 120_000;
   private myVote: string[] | null = null;
   private results: ResultView | null = null;
@@ -708,9 +711,11 @@ export class OnlineRoom {
       } else if (msg.phase === "discuss") {
         this.phase = "discuss";
         this.discussEndsAt = Date.now() + (msg.remainingMs ?? 120_000);
+        this.firstId = msg.firstId ?? null;
       } else {
         this.phase = "vote";
         this.discussEndsAt = null;
+        this.firstId = null;
         this.myVote = null;
       }
       this.emit();
@@ -771,9 +776,11 @@ export class OnlineRoom {
 
   private startDiscuss() {
     this.clearTimer();
+    const pool = this.expected.length > 0 ? this.expected : this.roster.map((p) => p.id);
+    this.firstId = pool[Math.floor(Math.random() * pool.length)] ?? null;
     this.phase = "discuss";
     this.discussEndsAt = Date.now() + this.discussMs;
-    this.broadcast({ t: "phase", phase: "discuss", remainingMs: this.discussMs });
+    this.broadcast({ t: "phase", phase: "discuss", remainingMs: this.discussMs, firstId: this.firstId ?? undefined });
     this.timer = setTimeout(() => {
       if (this.phase === "discuss") this.startVote();
     }, this.discussMs);
@@ -786,6 +793,7 @@ export class OnlineRoom {
     this.votes.clear();
     this.myVote = null;
     this.discussEndsAt = null;
+    this.firstId = null;
     this.broadcast({ t: "phase", phase: "vote" });
     this.emit();
   }
@@ -844,7 +852,7 @@ export class OnlineRoom {
     if (kind === "crew" && this.dealtWord) this.send(id, { t: "secret", word: this.dealtWord });
     this.send(id, { t: "ready-set", ids: [...this.readyIds] });
     if (this.phase === "discuss" && this.discussEndsAt) {
-      this.send(id, { t: "phase", phase: "discuss", remainingMs: Math.max(0, this.discussEndsAt - Date.now()) });
+      this.send(id, { t: "phase", phase: "discuss", remainingMs: Math.max(0, this.discussEndsAt - Date.now()), firstId: this.firstId ?? undefined });
     } else if (this.phase === "vote") {
       this.send(id, { t: "phase", phase: "vote" });
       this.send(id, { t: "progress", votesIn: this.votes.size, voters: this.expected.length });
@@ -1049,6 +1057,7 @@ export class OnlineRoom {
     this.expected = [];
     this.category = "";
     this.discussEndsAt = null;
+    this.firstId = null;
     this.isDealer = false;
     this.seenVotes = 0;
     this.seenVoters = 0;
@@ -1104,6 +1113,7 @@ export class OnlineRoom {
       phase: this.phase,
       role: this.role,
       discussEndsAt: this.discussEndsAt,
+      firstId: this.firstId,
       myVote: this.myVote,
       votesIn: this.isHost ? this.votes.size : this.seenVotes,
       voters: this.isHost ? this.expected.length : this.seenVoters,

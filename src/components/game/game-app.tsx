@@ -17,6 +17,7 @@ type LocalRound = {
   imposters: string[];
   k: 1 | 2;
   endsAt: number | null;
+  first: string;
 };
 
 function loadSavedRoom(): { name: string; code: string; isHost: boolean; selfId: string } | null {
@@ -416,6 +417,7 @@ export function GameApp() {
       imposters: round.imposterIds,
       k,
       endsAt: null,
+      first: "",
     });
   }
 
@@ -764,7 +766,14 @@ function LocalScreen({
             </>
           )}
         </div>
-        <Btn onClick={() => (last ? patch({ step: "table" }) : patch({ step: "pass", index: round.index + 1 }))}>
+        <Btn onClick={() => {
+          if (!last) {
+            patch({ step: "pass", index: round.index + 1 });
+            return;
+          }
+          const first = round.players[Math.floor(Math.random() * round.players.length)] ?? name;
+          patch({ step: "table", first });
+        }}>
           {last ? t(lang, "startGame") : t(lang, "nextPlayer")}
         </Btn>
       </section>
@@ -773,9 +782,12 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <section key="table" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <h2 className="text-3xl font-extrabold text-primary">{t(lang, "startGame")}</h2>
-        <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
+      <section key="table" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
+        <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="float-face size-28 object-contain" />
+        <p className="text-xs tracking-widest text-muted">{t(lang, "ghostPicks")}</p>
+        <AlienFace src={faces.get(round.first) ?? ""} className="face-glow size-24 rounded-full border-2 border-primary" />
+        <p className="text-3xl font-extrabold">{round.first}</p>
+        <p className="text-sm text-primary">{t(lang, "speaksFirst")}</p>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
       </section>
     );
@@ -784,6 +796,7 @@ function LocalScreen({
   if (round.step === "discuss") {
     return (
       <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        <p className="text-sm text-muted">{round.first} · {t(lang, "speaksFirst")}</p>
         <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
@@ -917,6 +930,14 @@ function OnlineScreen(props: {
 
       {snap.phase === "discuss" && (
         <div key="discuss" className="stage-in text-center">
+          {snap.firstId && snap.seats.some((seat) => seat.id === snap.firstId) && (
+            <p className="mb-2 flex items-center justify-center gap-2 text-sm">
+              <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="size-8 object-contain" />
+              <AlienFace src={faces.get(snap.firstId) ?? ""} className="size-8 rounded-full" />
+              <span className="font-bold">{snap.seats.find((seat) => seat.id === snap.firstId)?.id === snap.selfId ? t(lang, "you") : snap.seats.find((seat) => seat.id === snap.firstId)?.name}</span>
+              <span className="text-muted">{t(lang, "speaksFirst")}</span>
+            </p>
+          )}
           <h2 className="text-xl font-bold text-primary">{t(lang, "discussion")}</h2>
           <p className={`clock my-2 text-6xl font-extrabold ${props.left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(props.left)}</p>
           <p className="mb-3 text-sm text-muted">{t(lang, "discussHint")}</p>
