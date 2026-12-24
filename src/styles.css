@@ -38,10 +38,10 @@
   }
   body.dim .border-line,
   body.dim .border-primary {
-    box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 70%, transparent);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-primary) 35%, transparent);
   }
   body.dim .border-danger {
-    box-shadow: 0 0 12px color-mix(in srgb, var(--color-danger) 80%, transparent);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-danger) 40%, transparent);
   }
   html[lang="ur"] body {
     font-family: "Noto Nastaliq Urdu", var(--font-sans);
