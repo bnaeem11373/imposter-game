@@ -668,6 +668,31 @@ const SPARKS: [string, string, string][] = [
   ["70px", "120px", "var(--color-primary)"],
 ];
 
+function GhostCall({ lang, name, portrait, children }: { lang: Lang; name: string; portrait: string; children?: ReactNode }) {
+  return (
+    <section className="pick-screen">
+      <span className="reveal-flash pick-flash" />
+      <span className="reveal-ring pick-ring" />
+      <span className="reveal-ring reveal-ring-2 pick-ring" />
+      {SPARKS.map(([x, y, color], index) => (
+        <span key={index} className="reveal-spark" style={{ ["--x" as string]: x, ["--y" as string]: y, background: color, animationDelay: `${index * 25}ms` }} />
+      ))}
+      <span className="splash-smoke" aria-hidden>
+        <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left" />
+        <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right" />
+      </span>
+      <span className="float-face">
+        <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="pick-ghost" />
+      </span>
+      <p className={`pick-kicker ${lang === "en" ? "uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
+      <AlienFace src={portrait} className="pick-face" />
+      <p className="pick-name">{name}</p>
+      <p className={`pick-label ${lang === "en" ? "pick-label-en uppercase" : ""}`}>{t(lang, "speaksFirst")}</p>
+      {children ? <div className="relative z-10 mt-3 w-full max-w-xs">{children}</div> : null}
+    </section>
+  );
+}
+
 function RevealBurst({
   title,
   tone,
@@ -782,14 +807,9 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <section key="table" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
-        <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="float-face size-28 object-contain" />
-        <p className="text-xs tracking-widest text-muted">{t(lang, "ghostPicks")}</p>
-        <AlienFace src={faces.get(round.first) ?? ""} className="face-glow size-24 rounded-full border-2 border-primary" />
-        <p className="text-3xl font-extrabold">{round.first}</p>
-        <p className="text-sm text-primary">{t(lang, "speaksFirst")}</p>
+      <GhostCall lang={lang} name={round.first} portrait={faces.get(round.first) ?? ""}>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
-      </section>
+      </GhostCall>
     );
   }
 
@@ -847,6 +867,9 @@ function OnlineScreen(props: {
   const faces = assignPortraits(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
+  const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
+  const [seenCall, setSeenCall] = useState<string | null>(null);
+  const showCall = snap.phase === "discuss" && !!firstSeat && seenCall !== firstSeat.id;
 
   return (
     <section className="flex flex-col gap-3">
@@ -980,6 +1003,11 @@ function OnlineScreen(props: {
           faces={faces}
           onAgain={snap.isHost ? props.onAgain : undefined}
         />
+      )}
+      {showCall && firstSeat && (
+        <GhostCall lang={lang} name={firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name} portrait={faces.get(firstSeat.id) ?? ""}>
+          <Btn onClick={() => setSeenCall(firstSeat.id)}>{t(lang, "gotIt")}</Btn>
+        </GhostCall>
       )}
     </section>
   );
