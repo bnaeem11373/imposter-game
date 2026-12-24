@@ -84,29 +84,73 @@
 .splash-stage {
   position: relative;
   width: min(78vw, 300px);
-  height: min(54dvh, 480px);
+  height: min(48dvh, 420px);
+  animation: splash-rise 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.splash-smoke {
+  position: absolute;
+  inset: 6% 0 0;
+  pointer-events: none;
+}
+.splash-smoke span {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 42%, transparent), transparent 68%);
+  filter: blur(16px);
+  animation: smoke-drift 8s ease-in-out infinite;
+}
+.splash-smoke span:nth-child(1) {
+  width: 78%;
+  height: 26%;
+  left: 6%;
+  bottom: 16%;
+}
+.splash-smoke span:nth-child(2) {
+  width: 48%;
+  height: 30%;
+  right: -4%;
+  bottom: 28%;
+  animation-duration: 10s;
+  animation-delay: -3s;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-fg) 22%, transparent), transparent 70%);
+}
+.splash-smoke span:nth-child(3) {
+  width: 42%;
+  height: 36%;
+  left: -6%;
+  top: 18%;
+  animation-duration: 11s;
+  animation-delay: -5s;
+}
+.splash-smoke span:nth-child(4) {
+  width: 62%;
+  height: 18%;
+  left: 18%;
+  bottom: 4%;
+  animation-duration: 9s;
+  animation-delay: -2s;
 }
 .splash-glow {
   position: absolute;
-  top: 6%;
-  right: 8%;
-  left: 8%;
-  height: 42%;
+  top: 10%;
+  right: 12%;
+  left: 12%;
+  height: 36%;
   border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 75%, transparent), transparent 68%);
-  filter: blur(12px);
-  animation: splash-pulse 2.2s ease-in-out infinite;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 40%, transparent), transparent 70%);
+  filter: blur(18px);
+  opacity: 0.7;
+}
+.splash-float {
+  position: absolute;
+  inset: 0;
+  animation: splash-float 5.2s ease-in-out infinite;
 }
 .splash-ghost {
-  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  animation:
-    splash-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    splash-float 2.6s ease-in-out 0.9s infinite;
-  filter: drop-shadow(0 16px 20px color-mix(in srgb, var(--color-bg) 55%, black));
 }
 .splash-word {
   display: flex;
@@ -115,6 +159,7 @@
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.16em;
+  animation: splash-in 0.8s ease 0.35s both;
 }
 .splash-word span {
   display: inline-block;
@@ -122,21 +167,12 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: splash-letter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.splash-word span:nth-child(1) { animation-delay: 0.35s; }
-.splash-word span:nth-child(2) { animation-delay: 0.43s; }
-.splash-word span:nth-child(3) { animation-delay: 0.51s; }
-.splash-word span:nth-child(4) { animation-delay: 0.59s; }
-.splash-word span:nth-child(5) { animation-delay: 0.67s; }
-.splash-word span:nth-child(6) { animation-delay: 0.75s; }
-.splash-word span:nth-child(7) { animation-delay: 0.83s; }
-.splash-word span:nth-child(8) { animation-delay: 0.91s; }
 .splash-tag {
   font-size: 0.72rem;
   letter-spacing: 0.42em;
   color: var(--color-muted);
-  animation: splash-letter 0.5s ease 1.15s both;
+  animation: splash-in 0.8s ease 0.55s both;
 }
 .splash-track {
   position: absolute;
@@ -150,32 +186,34 @@
 }
 .splash-bar {
   display: block;
-  width: 0;
+  width: 100%;
   height: 100%;
   background: linear-gradient(90deg, var(--color-primary), var(--color-fg));
-  animation: splash-load 3s linear forwards;
-}
-@keyframes splash-pulse {
-  0%, 100% { opacity: 0.45; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.06); }
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: splash-load 3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 @keyframes splash-rise {
-  from { opacity: 0; transform: translateY(36px) scale(0.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes splash-float {
-  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
-  50% { transform: translateY(-14px) rotate(1.5deg); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
 }
-@keyframes splash-letter {
-  from { opacity: 0; transform: translateY(0.55em); }
-  to { opacity: 1; transform: none; }
+@keyframes smoke-drift {
+  0%, 100% { opacity: 0.22; transform: translate3d(0, 6px, 0) scale(0.96); }
+  50% { opacity: 0.5; transform: translate3d(8px, -18px, 0) scale(1.06); }
+}
+@keyframes splash-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes splash-load {
-  to { width: 100%; }
+  to { transform: scaleX(1); }
 }
 @keyframes splash-leave {
-  to { opacity: 0; }
+  to { opacity: 0; transform: translate3d(0, -8px, 0); }
 }
 
 .stage-in {
