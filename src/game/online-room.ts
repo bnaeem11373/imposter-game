@@ -191,10 +191,22 @@ async function loadPeer(): Promise<PeerCtor> {
   return mod.Peer;
 }
 
-function peerOpts() {
+const BROKERS = ["1.peerjs.com", "0.peerjs.com"];
+
+function peerOpts(host: string) {
   return {
+    host,
+    port: 443,
+    path: "/",
+    secure: true,
     debug: 0 as const,
-    config: { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }] },
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
+        { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" },
+      ],
+    },
   };
 }
 
@@ -221,6 +233,7 @@ export class OnlineRoom {
   private recovering = false;
   private keepCode = false;
   private watching = false;
+  private broker = 0;
   private attempt = 0;
   private name = "Player";
   private hostId = "";
@@ -281,7 +294,7 @@ export class OnlineRoom {
     try {
       const PeerCtor = await loadPeer();
       if (this.closed) return;
-      const peer = new PeerCtor(peerOpts());
+      const peer = new PeerCtor(this.opts());
       this.attach(peer);
       this.armConnectTimeout(12000);
     } catch {
@@ -409,7 +422,7 @@ export class OnlineRoom {
       const PeerCtor = await loadPeer();
       if (this.closed) return;
       const code = reuse || makeCode();
-      const peer = new PeerCtor(code, peerOpts());
+      const peer = new PeerCtor(code, this.opts());
       this.attach(peer);
       this.armConnectTimeout(this.keepCode ? 8000 : 7000);
     } catch {
@@ -421,7 +434,7 @@ export class OnlineRoom {
     try {
       const PeerCtor = await loadPeer();
       if (this.closed) return;
-      const peer = this.selfId ? new PeerCtor(this.selfId, peerOpts()) : new PeerCtor(peerOpts());
+      const peer = this.selfId ? new PeerCtor(this.selfId, this.opts()) : new PeerCtor(this.opts());
       this.attach(peer);
       this.armConnectTimeout(12000);
     } catch {
@@ -508,6 +521,14 @@ export class OnlineRoom {
     this.pendingDrops.delete(id);
   }
 
+  private opts() {
+    return peerOpts(BROKERS[this.broker] ?? BROKERS[0]!);
+  }
+
+  private rotateBroker() {
+    this.broker = (this.broker + 1) % BROKERS.length;
+  }
+
   private dropPeer() {
     const peer = this.peer;
     this.peer = null;
@@ -531,7 +552,7 @@ export class OnlineRoom {
         this.broadcastRoster();
         return;
       }
-      const conn = peer.connect(this.code, { reliable: true });
+      const conn = peer.connect(this.code, { reliable: true, serialization: "json" });
       this.hostConn = conn;
       this.hostId = this.code;
       this.bindData(conn, true);
@@ -563,6 +584,17 @@ export class OnlineRoom {
       this.attempt += 1;
       this.dropPeer();
       void this.openHost();
+      return;
+    }
+    if (!this.opened && this.attempt < 4 && (type === "network" || type === "socket-error" || type === "socket-closed" || type === "server-error" || type === "ssl-unavailable")) {
+      this.attempt += 1;
+      this.rotateBroker();
+      this.dropPeer();
+      setTimeout(() => {
+        if (this.closed) return;
+        if (this.isHost) void this.openHost(this.keepCode ? this.code : undefined);
+        else void this.rejoin();
+      }, 400);
       return;
     }
     if (this.recovering) return;
@@ -945,7 +977,7 @@ export class OnlineRoom {
     if (!this.peer) return;
     let conn = this.extra.get(id);
     if (!conn) {
-      conn = this.peer.connect(id, { reliable: true });
+      conn = this.peer.connect(id, { reliable: true, serialization: "json" });
       this.extra.set(id, conn);
       this.bindData(conn, false);
     }
