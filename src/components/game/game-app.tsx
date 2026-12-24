@@ -450,15 +450,15 @@ export function GameApp() {
 
   const settings = (
     <div className="grid grid-cols-3 gap-2">
-      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
+      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
         <span className="block text-lg font-bold">{k}</span>
         <span className="text-xs text-muted">{imposterLabel(lang, k)}</span>
       </button>
-      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setCatOpen(true)}>
+      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setCatOpen(true)}>
         <span className="block text-sm font-semibold">{t(lang, "categories")}</span>
         <span className="text-xs text-muted">{cats.length}</span>
       </button>
-      <button type="button" className="min-h-16 rounded-card border border-line bg-surface px-2 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
+      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
         <span className="block text-lg font-bold">{clock(seconds * 1000)}</span>
         <span className="text-xs text-muted">{t(lang, "discuss")}</span>
       </button>
@@ -495,7 +495,7 @@ export function GameApp() {
 
       {!local && !(snap && snap.status !== "error") && (
         <>
-          <header className="mb-4 pe-12">
+          <header className="mb-4 pr-14">
             <h1 className="text-2xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
@@ -885,12 +885,12 @@ function OnlineScreen(props: {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 pe-12">
-        <div>
-          <p className="text-xs tracking-widest text-muted">{t(lang, "roomCode")}</p>
-          <p className="text-2xl font-extrabold tracking-widest text-primary">{snap.code || "······"}</p>
+      <div className="flex items-center justify-between gap-2 pr-14">
+        <div className="min-w-0">
+          <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
+          <p dir="ltr" className="truncate text-xl font-extrabold tracking-[0.18em] text-primary">{snap.code || "······"}</p>
         </div>
-        <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
+        <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           {props.copied ? t(lang, "copied") : t(lang, "copy")}
         </button>
@@ -900,22 +900,22 @@ function OnlineScreen(props: {
       {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}>
         {snap.seats.map((seat, index) => (
           <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} delay={index} />
         ))}
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={props.onMic} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-card px-2 text-sm font-semibold ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+        <button type="button" onClick={props.onMic} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           {snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}
         </button>
-        <button type="button" onClick={props.onCam} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-card px-2 text-sm font-semibold ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+        <button type="button" onClick={props.onCam} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
           {snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}
         </button>
-        <button type="button" onClick={props.onLeave} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-card border border-line text-sm text-fg">
+        <button type="button" onClick={props.onLeave} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line px-1 py-2 text-center text-xs text-fg">
           <LogOut className="size-4" />
           {t(lang, "leave")}
         </button>

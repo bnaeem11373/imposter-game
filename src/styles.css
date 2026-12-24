@@ -46,9 +46,15 @@
   }
   html[lang="ur"] body {
     font-family: "Noto Nastaliq Urdu", var(--font-sans);
+    line-height: 1.9;
+  }
+  html[lang="ur"] [dir="ltr"] {
+    font-family: Outfit, ui-sans-serif, sans-serif;
+    line-height: 1.2;
   }
   html[lang="ar"] body {
     font-family: "Noto Sans Arabic", var(--font-sans);
+    line-height: 1.6;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
