@@ -214,8 +214,13 @@ export class OnlineRoom {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
+  private hostGoneTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingDrops = new Map<string, ReturnType<typeof setTimeout>>();
   private closed = false;
   private opened = false;
+  private recovering = false;
+  private keepCode = false;
+  private watching = false;
   private attempt = 0;
   private name = "Player";
   private hostId = "";
@@ -254,7 +259,9 @@ export class OnlineRoom {
     this.name = cleanName(name) || "Host";
     this.isHost = true;
     this.attempt = 0;
+    this.keepCode = false;
     this.status = "connecting";
+    this.watchVisibility();
     this.emit();
     await this.openHost();
   }
@@ -263,7 +270,9 @@ export class OnlineRoom {
     this.name = cleanName(name) || "Player";
     this.code = code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
     this.isHost = false;
+    this.keepCode = false;
     this.status = "connecting";
+    this.watchVisibility();
     this.emit();
     if (!this.code) {
       this.fail("join");
@@ -280,12 +289,32 @@ export class OnlineRoom {
     }
   }
 
+  async resume(saved: { name: string; code: string; isHost: boolean; selfId: string }) {
+    this.name = cleanName(saved.name) || "Player";
+    this.code = saved.code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+    this.selfId = saved.selfId;
+    this.isHost = saved.isHost;
+    this.keepCode = true;
+    this.attempt = 0;
+    this.recovering = true;
+    this.status = "connecting";
+    this.watchVisibility();
+    this.emit();
+    if (!this.code) {
+      this.fail(saved.isHost ? "room" : "join");
+      return;
+    }
+    if (saved.isHost) await this.openHost(this.code);
+    else await this.rejoin();
+  }
+
   leave() {
     this.closed = true;
     this.listeners.clear();
+    this.unwatch();
     this.clearTimer();
-    if (this.connectTimer) clearTimeout(this.connectTimer);
-    this.connectTimer = null;
+    this.clearConnectTimer();
+    this.clearDrops();
     this.stopStream();
     this.peer?.destroy();
     this.peer = null;
@@ -375,31 +404,108 @@ export class OnlineRoom {
     this.emit();
   }
 
-  private async openHost() {
+  private async openHost(reuse?: string) {
     try {
       const PeerCtor = await loadPeer();
       if (this.closed) return;
-      const code = makeCode();
+      const code = reuse || makeCode();
       const peer = new PeerCtor(code, peerOpts());
       this.attach(peer);
-      this.armConnectTimeout(7000);
+      this.armConnectTimeout(this.keepCode ? 8000 : 7000);
     } catch {
       this.fail("room");
     }
   }
 
+  private async rejoin() {
+    try {
+      const PeerCtor = await loadPeer();
+      if (this.closed) return;
+      const peer = this.selfId ? new PeerCtor(this.selfId, peerOpts()) : new PeerCtor(peerOpts());
+      this.attach(peer);
+      this.armConnectTimeout(12000);
+    } catch {
+      this.fail("join");
+    }
+  }
+
   private armConnectTimeout(ms: number) {
-    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.clearConnectTimer();
     this.connectTimer = setTimeout(() => {
-      if (this.closed || this.status !== "connecting") return;
-      if (this.isHost && this.attempt < 2) {
+      if (this.closed || (this.status !== "connecting" && !this.recovering)) return;
+      const limit = this.keepCode ? 6 : this.isHost ? 2 : 0;
+      if (this.attempt < limit) {
         this.attempt += 1;
         this.dropPeer();
-        void this.openHost();
+        if (this.isHost) void this.openHost(this.keepCode ? this.code : undefined);
+        else void this.rejoin();
         return;
       }
+      this.recovering = false;
       this.fail(this.isHost ? "room" : "join");
     }, ms);
+  }
+
+  private clearConnectTimer() {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
+  }
+
+  private beginRecover() {
+    if (this.closed || this.recovering || !this.keepCode) return;
+    if (this.peer && this.opened && !this.peer.destroyed && !this.peer.disconnected) return;
+    this.recovering = true;
+    this.keepCode = true;
+    this.attempt = 0;
+    this.opened = false;
+    this.status = "connecting";
+    this.emit();
+    const peer = this.peer;
+    if (peer && !peer.destroyed && peer.disconnected) {
+      try {
+        peer.reconnect();
+        this.armConnectTimeout(12000);
+        return;
+      } catch {
+        /* the old peer is dead, open a new one with the same id */
+      }
+    }
+    this.dropPeer();
+    if (this.isHost) void this.openHost(this.code);
+    else void this.rejoin();
+  }
+
+  private watchVisibility() {
+    if (this.watching || typeof document === "undefined") return;
+    this.watching = true;
+    document.addEventListener("visibilitychange", this.onVisible);
+    window.addEventListener("pageshow", this.onVisible);
+  }
+
+  private unwatch() {
+    if (!this.watching || typeof document === "undefined") return;
+    document.removeEventListener("visibilitychange", this.onVisible);
+    window.removeEventListener("pageshow", this.onVisible);
+    this.watching = false;
+  }
+
+  private onVisible = () => {
+    if (this.closed || document.visibilityState === "hidden") return;
+    this.beginRecover();
+  };
+
+  private clearDrops() {
+    if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
+    this.hostGoneTimer = null;
+    for (const timer of this.pendingDrops.values()) clearTimeout(timer);
+    this.pendingDrops.clear();
+  }
+
+  private cancelDrop(id: string) {
+    const timer = this.pendingDrops.get(id);
+    if (!timer) return;
+    clearTimeout(timer);
+    this.pendingDrops.delete(id);
   }
 
   private dropPeer() {
@@ -413,16 +519,16 @@ export class OnlineRoom {
     this.peer = peer;
     peer.on("open", (id) => {
       if (this.closed || peer !== this.peer) return;
-      if (this.connectTimer) clearTimeout(this.connectTimer);
-      this.connectTimer = null;
+      this.clearConnectTimer();
       this.opened = true;
+      this.recovering = false;
+      this.keepCode = true;
       this.selfId = id;
       if (this.isHost) {
         this.code = id;
-        this.roster = [{ id, name: this.name }];
+        if (!this.roster.some((p) => p.id === id)) this.roster.unshift({ id, name: this.name });
         this.status = "in-room";
-        this.publish();
-        this.emit();
+        this.broadcastRoster();
         return;
       }
       const conn = peer.connect(this.code, { reliable: true });
@@ -433,60 +539,100 @@ export class OnlineRoom {
     });
     peer.on("connection", (conn) => this.bindData(conn, false));
     peer.on("call", (call) => this.onCall(call));
+    peer.on("disconnected", () => {
+      if (this.closed || peer !== this.peer) return;
+      this.opened = false;
+      this.beginRecover();
+    });
     peer.on("error", (err) => this.onPeerError(err.type, peer));
   }
 
   private onPeerError(type: string, peer: Peer) {
     if (this.closed || peer !== this.peer) return;
+    if (!this.opened && type === "unavailable-id" && this.keepCode && this.attempt < 8) {
+      this.attempt += 1;
+      this.dropPeer();
+      setTimeout(() => {
+        if (this.closed) return;
+        if (this.isHost) void this.openHost(this.code);
+        else void this.rejoin();
+      }, 1500);
+      return;
+    }
     if (!this.opened && this.isHost && type === "unavailable-id" && this.attempt < 2) {
       this.attempt += 1;
       this.dropPeer();
       void this.openHost();
       return;
     }
+    if (this.recovering) return;
     if (!this.opened || this.status === "connecting") {
       this.fail(type === "peer-unavailable" || !this.isHost ? "join" : "room");
       return;
     }
     if (type === "peer-unavailable") return;
-    if (type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") this.fail(this.isHost ? "room" : "join");
+    if (type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") {
+      this.opened = false;
+      this.beginRecover();
+    }
   }
 
   private bindData(conn: DataConnection, hostLink: boolean) {
     conn.on("data", (raw) => this.onData(conn.peer, raw));
     conn.on("close", () => {
-      if (this.isHost) this.dropPlayer(conn.peer);
-      else if (hostLink) this.fail("host");
+      if (this.isHost) {
+        if (this.conns.get(conn.peer) === conn) this.dropPlayer(conn.peer);
+        return;
+      }
+      if (hostLink && this.hostConn === conn) this.noteHostGone();
       else this.extra.delete(conn.peer);
     });
     if (this.isHost) this.conns.set(conn.peer, conn);
     else if (!hostLink) this.extra.set(conn.peer, conn);
   }
 
+  private noteHostGone() {
+    if (this.hostGoneTimer || this.closed) return;
+    this.hostGoneTimer = setTimeout(() => {
+      this.hostGoneTimer = null;
+      if (this.closed || (this.hostConn?.open && this.status === "in-room")) return;
+      this.beginRecover();
+    }, 1200);
+  }
+
   private onData(from: string, raw: unknown) {
     const msg = parseWire(raw);
     if (!msg || this.closed) return;
     if (msg.t === "hello" && this.isHost) {
-      if (this.phase !== "lobby") {
+      this.cancelDrop(from);
+      const returning = this.roster.some((p) => p.id === from);
+      if (!returning && this.phase !== "lobby") {
         this.send(from, { t: "busy" });
         this.conns.get(from)?.close();
         this.conns.delete(from);
         return;
       }
-      if (this.roster.length >= MAX_PLAYERS) {
+      if (!returning && this.roster.length >= MAX_PLAYERS) {
         this.send(from, { t: "full" });
         this.conns.get(from)?.close();
         this.conns.delete(from);
         return;
       }
-      if (!this.roster.some((p) => p.id === from)) this.roster.push({ id: from, name: msg.name });
+      if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name } : p));
+      else this.roster.push({ id: from, name: msg.name });
       this.broadcastRoster();
+      if (this.phase !== "lobby") this.resendState(from);
       return;
     }
     if (msg.t === "full") return this.fail("full");
     if (msg.t === "busy") return this.fail("busy");
     if (msg.t === "roster") {
-      if (this.joinTimer) clearTimeout(this.joinTimer);
+      this.clearConnectTimer();
+      if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
+      this.hostGoneTimer = null;
+      this.recovering = false;
+      this.opened = true;
+      this.keepCode = true;
       this.roster = msg.players;
       this.status = "in-room";
       this.publish();
@@ -658,7 +804,43 @@ export class OnlineRoom {
     this.emit();
   }
 
+  private resendState(id: string) {
+    const kind = this.imposterIds.includes(id) ? "imposter" : "crew";
+    if (!this.category) return;
+    this.send(id, { t: "role", kind, category: this.category, k: this.k });
+    if (kind === "crew" && this.dealtWord) this.send(id, { t: "secret", word: this.dealtWord });
+    this.send(id, { t: "ready-set", ids: [...this.readyIds] });
+    if (this.phase === "discuss" && this.discussEndsAt) {
+      this.send(id, { t: "phase", phase: "discuss", remainingMs: Math.max(0, this.discussEndsAt - Date.now()) });
+    } else if (this.phase === "vote") {
+      this.send(id, { t: "phase", phase: "vote" });
+      this.send(id, { t: "progress", votesIn: this.votes.size, voters: this.expected.length });
+    } else if (this.phase === "results" && this.results) {
+      this.send(id, {
+        t: "results",
+        crewWins: this.results.crewWins,
+        inconclusive: this.results.inconclusive,
+        imposters: this.results.imposters,
+        tally: this.results.tally,
+        accused: this.results.accused,
+        category: this.results.category,
+      });
+      if (this.dealtWord) this.send(id, { t: "reveal-word", word: this.dealtWord });
+    }
+  }
+
   private dropPlayer(id: string) {
+    if (id === this.selfId || this.pendingDrops.has(id) || !this.roster.some((p) => p.id === id)) return;
+    const timer = setTimeout(() => {
+      this.pendingDrops.delete(id);
+      this.removePlayer(id);
+    }, 20000);
+    this.pendingDrops.set(id, timer);
+  }
+
+  private removePlayer(id: string) {
+    const live = this.conns.get(id);
+    if (live?.open) return;
     const wasHere = this.roster.some((p) => p.id === id);
     this.conns.delete(id);
     if (!wasHere) return;
@@ -821,11 +1003,11 @@ export class OnlineRoom {
     if (this.closed) return;
     this.status = "error";
     this.error = error;
+    this.recovering = false;
     this.emit();
     this.clearTimer();
-    if (this.joinTimer) clearTimeout(this.joinTimer);
-    if (this.connectTimer) clearTimeout(this.connectTimer);
-    this.connectTimer = null;
+    this.clearConnectTimer();
+    this.clearDrops();
     this.stopStream();
     this.dropPeer();
   }

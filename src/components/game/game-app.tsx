@@ -18,15 +18,51 @@ type LocalRound = {
   endsAt: number | null;
 };
 
+function loadSavedRoom(): { name: string; code: string; isHost: boolean; selfId: string } | null {
+  try {
+    const raw = localStorage.getItem("imposterRoom");
+    if (!raw) return null;
+    const data = JSON.parse(raw) as { name?: unknown; code?: unknown; isHost?: unknown; selfId?: unknown; at?: unknown };
+    if (typeof data.name !== "string" || typeof data.code !== "string" || typeof data.selfId !== "string" || typeof data.isHost !== "boolean") return null;
+    if (!data.code || !data.selfId) return null;
+    if (typeof data.at === "number" && Date.now() - data.at > 30 * 60 * 1000) {
+      localStorage.removeItem("imposterRoom");
+      return null;
+    }
+    return { name: data.name, code: data.code, isHost: data.isHost, selfId: data.selfId };
+  } catch {
+    return null;
+  }
+}
+
 function useOnline() {
   const ref = useRef<OnlineRoom | null>(null);
   const [snap, setSnap] = useState<RoomSnap | null>(null);
-  useEffect(() => () => ref.current?.leave(), []);
   const open = (room: OnlineRoom) => {
     ref.current?.leave();
     ref.current = room;
     room.subscribe(setSnap);
   };
+  useEffect(() => {
+    const saved = loadSavedRoom();
+    if (saved) {
+      const room = new OnlineRoom();
+      ref.current = room;
+      room.subscribe(setSnap);
+      void room.resume(saved);
+    }
+    return () => ref.current?.leave();
+  }, []);
+  useEffect(() => {
+    if (!snap) return;
+    if (snap.status === "error") {
+      localStorage.removeItem("imposterRoom");
+      return;
+    }
+    if (snap.status !== "in-room" || !snap.code || !snap.selfId) return;
+    const mine = snap.seats.find((seat) => seat.id === snap.selfId);
+    localStorage.setItem("imposterRoom", JSON.stringify({ name: mine?.name || "Player", code: snap.code, isHost: snap.isHost, selfId: snap.selfId, at: Date.now() }));
+  }, [snap]);
   return {
     snap,
     create: (name: string) => {
@@ -40,6 +76,7 @@ function useOnline() {
       void room.join(name, code);
     },
     leave: () => {
+      localStorage.removeItem("imposterRoom");
       ref.current?.leave();
       ref.current = null;
       setSnap(null);
@@ -635,7 +672,7 @@ function OnlineScreen(props: {
         </button>
       </div>
 
-      {snap.status === "connecting" && <p className="text-center text-muted">{t(lang, "connecting")}</p>}
+      {snap.status === "connecting" && <p className="text-center text-muted">{snap.code ? t(lang, "reconnecting") : t(lang, "connecting")}</p>}
       {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
