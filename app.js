@@ -1,30 +1,77 @@
 // Imposter Game
-const CATEGORIES = {
-  Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'],
-  Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'],
-  Objects: ['Phone','Laptop','Book','Chair','Table','Car','Watch','Bottle','Lamp','Bag','Camera','Headphones','Key','Umbrella','Mirror','Clock','Pen','Pencil','Notebook','Backpack','Wallet','Glasses','Shoes','Jacket','Hat'],
-  Places: ['Beach','Mountain','Forest','City','Desert','Island','Lake','River','Park','Museum','Airport','Hospital','School','Library','Restaurant','Cafe','Mall','Stadium','Theater','Cinema','Zoo','Aquarium'],
-  Sports: ['Soccer','Basketball','Tennis','Baseball','Football','Golf','Swimming','Running','Cycling','Boxing','Wrestling','Skiing','Snowboarding','Surfing','Skateboarding','Volleyball','Hockey','Cricket','Rugby','Badminton'],
-  Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers']
+const LANG = {
+  en: {
+    title: 'Imposter', onePhone: 'One phone', online: 'Online', addPlayer: 'Add player', imposters: 'Imposter', categories: 'Categories', select: 'Select', discuss: 'Discuss', startGame: 'Start game', howToPlay: 'How to Play', addHome: 'Add to Home Screen', yourName: 'Your name', createRoom: 'Create Room', or: 'or', roomCode: 'Room code', joinRoom: 'Join Room', passPhone: 'Pass the phone', passTo: 'Pass to', reveal: 'Press to reveal', nextPlayer: 'Next player', startDiscuss: 'Start Discussion', discussion: 'Discussion', skipVote: 'Skip to Vote', vote: 'Vote', whoImposter: 'Who is the Imposter?', seeResults: 'See Results', playAgain: 'Play Again', crewWins: 'Crew wins!', imposterWins: 'Imposter wins!', waiting: 'Waiting for game to start...', ready: 'Ready', start: 'Start Game', copy: 'Copy', micOff: 'Mic Off', micOn: 'Mic On', camOff: 'Camera Off', camOn: 'Camera On', leave: 'Leave', darker: 'Darker',
+    cats: { Animals: ['Dog','Cat','Lion','Tiger','Elephant','Giraffe','Zebra','Monkey','Bear','Wolf','Fox','Deer','Rabbit','Horse','Cow','Pig','Sheep','Goat','Kangaroo','Penguin','Dolphin','Shark','Whale','Eagle','Owl','Parrot','Snake','Crocodile','Turtle','Frog','Panda','Koala'], Food: ['Pizza','Burger','Sushi','Pasta','Taco','Steak','Salad','Ice Cream','Chocolate','Apple','Banana','Coffee','Cake','Sandwich','Hot Dog','French Fries','Noodles','Rice','Bread','Cheese','Egg','Bacon','Pancake','Waffle','Donut','Cookie'], Objects: ['Phone','Laptop','Book','Chair','Table','Car','Watch','Bottle','Lamp','Bag','Camera','Headphones','Key','Umbrella','Mirror','Clock','Pen','Pencil','Notebook','Backpack','Wallet','Glasses','Shoes','Jacket','Hat'], Places: ['Beach','Mountain','Forest','City','Desert','Island','Lake','River','Park','Museum','Airport','Hospital','School','Library','Restaurant','Cafe','Mall','Stadium','Theater','Cinema','Zoo','Aquarium'], Sports: ['Soccer','Basketball','Tennis','Baseball','Football','Golf','Swimming','Running','Cycling','Boxing','Wrestling','Skiing','Snowboarding','Surfing','Skateboarding','Volleyball','Hockey','Cricket','Rugby','Badminton'], Movies: ['Star Wars','Harry Potter','Lord of the Rings','The Matrix','Inception','Titanic','Avatar','Jurassic Park','The Lion King','Frozen','Toy Story','Finding Nemo','Shrek','Spider-Man','Batman','Superman','Iron Man','Avengers'] }
+  },
+  ur: {
+    title: 'امپوسٹر', onePhone: 'ایک فون', online: 'آن لائن', addPlayer: 'کھلاڑی شامل کریں', imposters: 'امپوسٹر', categories: 'زمرے', select: 'چنیں', discuss: 'بحث', startGame: 'کھیل شروع', howToPlay: 'کھیلنے کا طریقہ', addHome: 'ہوم سکرین پر لگائیں', yourName: 'آپ کا نام', createRoom: 'کمرہ بنائیں', or: 'یا', roomCode: 'کمرہ کوڈ', joinRoom: 'کمرے میں شامل ہوں', passPhone: 'فون دیں', passTo: 'دیں', reveal: 'دکھنے کے لیے دبائیں', nextPlayer: 'اگلا کھلاڑی', startDiscuss: 'بحث شروع', discussion: 'بحث', skipVote: 'ووٹ پر جائیں', vote: 'ووٹ', whoImposter: 'امپوسٹر کون ہے؟', seeResults: 'نتیجہ دیکھیں', playAgain: 'دوبارہ کھیلیں', crewWins: 'کرو جیت گئی!', imposterWins: 'امپوسٹر جیت گیا!', waiting: 'کھیل شروع ہونے کا انتظار...', ready: 'تیار', start: 'کھیل شروع', copy: 'کاپی', micOff: 'مائیک بند', micOn: 'مائیک چالو', camOff: 'کیمرا بند', camOn: 'کیمرا چالو', leave: 'چھوڑیں', darker: 'اندھیرا',
+    cats: { 'جانور': ['کتا','بلی','شیر','چیتہ','ہاتھی','زرافہ','زیبرا','بندر','ریچھ','بھےڑیا','لومڑی','ہرن','خرگوش','گھوڑا','گائے','سور','بھیڑ','بکری','کینگرو','پنگون','ڈالفن','شارک','وہیل','عقاب','الو','طوطا','سانپ','مگرمچ','کچھوا','میڑک','پانڈا','کوالا'], 'کھانا': ['پیٹزا','برگر','سوشی','پاستا','ٹاکو','سٹیک','سلاد','آئس کریم','چاکلیٹ','سیب','کیلا','قہوہ','کیک','سینڈوچ','ہاٹ ڈاگ','فرنچ فرائیز','نوڈلز','چاول','روٹی','پنیر','انڈہ','بیکن','پین کیک','وافل','ڈونٹ','کوکی'], 'چیزیں': ['فون','لیپ ٹاپ','کتاب','کرسی','میز','گاڑی','گھڑی','بوتل','لیمپ','بیگ','کیمرا','ہیڈفون','چابی','چھتری','آئینہ','گھڑی','قلم','پنسل','نوٹ بک','بیگ','بٹوہ','عینک','جوتے','جاکٹ','ٹوپی'], 'جگہیں': ['بیچ','پہاڑ','جنگل','شہر','ریگستاں','جزیرہ','جھیل','دریا','پارک','عجائب گھر','ایرپورٹ','ہسپتال','سکول','لائبریری','ریسٹورنٹ','کیفے','مال','سٹیڈیم','تھیٹر','سینما','چڑیا گھر','کواریم'], 'کھیل': ['فٹبال','باسکٹ بال','ٹینس','بیس بال','فٹبال','گالف','تیراکی','دوڑ','سائیکل','باکسنگ','کشتی','سکینگ','سنو بورڈ','سرفنگ','سکیٹ بورڈ','والی بال','ہاکی','کرکٹ','رگبی','بیڈمنٹن'], 'فلمیں': ['سٹار وارز','ہیری پاٹر','لارڈ آف دی رنگز','میٹرکس','انسپشن','ٹائٹینک','اویٹار','جراسک پارک','لائن کنگ','فروزن','ٹائی سٹوری','فانڈنگ نیمو','شرک','سپائیڈر مین','بیٹ مین','سوپر مین','آئرن مین','اوینجرز'] }
+  }
 };
+let lang = localStorage.getItem('imposterLang') || 'en';
 const COLORS = ['#38bdf8','#f472b6','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#c084fc'];
-let mode = 'local', players = [], selectedCategories = Object.keys(CATEGORIES), impostersCount = 1, discussTime = 120;
+let mode = 'local', players = [], selectedCategories = [], impostersCount = 1, discussTime = 120;
 let stream = null, peer = null, roomCode = '', isHost = false, roster = [], myName = '', names = {}, conns = {}, camOn = false, micOn = false, ready = {}, called = {};
 const $ = id => document.getElementById(id);
+function t(key) { return LANG[lang][key] || key; }
+function getCats() { return LANG[lang].cats; }
 
 function init() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   setTimeout(() => { $('intro').style.display = 'none'; $('app').classList.remove('hidden'); }, 2800);
-  $('installBtn').onclick = () => deferredPrompt ? (deferredPrompt.prompt(), deferredPrompt = null) : alert('Use browser menu to Add to Home Screen');
+  $('installBtn').onclick = () => deferredPrompt ? (deferredPrompt.prompt(), deferredPrompt = null) : alert(lang === 'ur' ? 'براؤزر مینیو سے ہوم سکرین پر لگائیں' : 'Use browser menu to Add to Home Screen');
   $('rulesBtn').onclick = () => $('rulesModal').classList.remove('hidden');
   $('closeRules').onclick = () => $('rulesModal').classList.add('hidden');
   $('themeBtn').onclick = () => document.body.classList.toggle('darker');
+  $('langBtn').onclick = toggleLang;
   const saved = localStorage.getItem('imposterName');
   if (saved) $('onlineName').value = saved;
   $('newPlayer').addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
+  selectedCategories = Object.keys(getCats());
+  applyLang();
 }
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
+
+function toggleLang() {
+  lang = lang === 'en' ? 'ur' : 'en';
+  localStorage.setItem('imposterLang', lang);
+  selectedCategories = Object.keys(getCats());
+  applyLang();
+}
+function applyLang() {
+  document.body.dir = lang === 'ur' ? 'rtl' : 'ltr';
+  $('langBtn').textContent = lang === 'en' ? 'اردو' : 'EN';
+  $('themeBtn').innerHTML = '🌙 ' + t('darker');
+  $('tabLocal').textContent = t('onePhone');
+  $('tabOnline').textContent = t('online');
+  $('newPlayer').placeholder = t('addPlayer');
+  $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + (impostersCount > 1 ? 's' : '') + '</small>';
+  $('categoriesBtn').innerHTML = t('categories') + '<br><small>' + t('select') + '</small>';
+  $('timerBtn').innerHTML = Math.floor(discussTime/60) + ':' + (discussTime%60).toString().padStart(2,'0') + '<br><small>' + t('discuss') + '</small>';
+  $('startLocal').textContent = t('startGame');
+  $('rulesBtn').textContent = t('howToPlay');
+  $('installBtn').textContent = t('addHome');
+  $('onlineName').placeholder = t('yourName');
+  $('createOnline').textContent = t('createRoom');
+  $('joinCode').placeholder = t('roomCode');
+  $('joinOnline').textContent = t('joinRoom');
+  document.querySelector('.or').textContent = t('or');
+  $('startGameBtn').textContent = t('start');
+  $('readyBtn').textContent = t('ready');
+  $('copyLink').textContent = t('copy');
+  $('micBtn').textContent = micOn ? t('micOn') : t('micOff');
+  $('camBtn').textContent = camOn ? t('camOn') : t('camOff');
+  $('leaveBtn').textContent = t('leave');
+  $('revealBtn').textContent = t('reveal');
+  $('nextPlayer').textContent = t('nextPlayer');
+  $('startDiscussionBtn').textContent = t('startDiscuss');
+  $('skipTimer').textContent = t('skipVote');
+  $('finishVote').textContent = t('seeResults');
+  $('playAgain').textContent = t('playAgain');
+  if ($('roleDisplay').textContent.includes('Waiting') || $('roleDisplay').textContent.includes('انتظار')) $('roleDisplay').textContent = t('waiting');
+}
 
 $('tabLocal').onclick = () => { mode = 'local'; updateTabs(); };
 $('tabOnline').onclick = () => { mode = 'online'; updateTabs(); };
@@ -44,33 +91,34 @@ function addPlayer() {
 }
 function removePlayer(name) { players = players.filter(p => p !== name); renderPlayers(); }
 function renderPlayers() {
-  $('playerCount').textContent = players.length + ' PLAYERS';
+  $('playerCount').textContent = players.length + ' ' + (lang === 'ur' ? 'کھلاڑی' : 'PLAYERS');
   $('playerList').innerHTML = players.map((p, i) => '<div class="player-chip"><span class="avatar" style="background:' + COLORS[i % COLORS.length] + '">' + p[0].toUpperCase() + '</span>' + p + ' <span onclick="removePlayer(\'' + p + '\')">✕</span></div>').join('');
 }
-$('impostersBtn').onclick = () => { impostersCount = impostersCount === 1 ? 2 : 1; $('impostersBtn').innerHTML = impostersCount + '<br><small>Imposter' + (impostersCount > 1 ? 's' : '') + '</small>'; };
-$('timerBtn').onclick = () => { discussTime = discussTime === 120 ? 180 : discussTime === 180 ? 60 : 120; $('timerBtn').innerHTML = Math.floor(discussTime/60) + ':' + (discussTime%60).toString().padStart(2,'0') + '<br><small>Discuss</small>'; };
+$('impostersBtn').onclick = () => { impostersCount = impostersCount === 1 ? 2 : 1; $('impostersBtn').innerHTML = impostersCount + '<br><small>' + t('imposters') + (impostersCount > 1 && lang === 'en' ? 's' : '') + '</small>'; };
+$('timerBtn').onclick = () => { discussTime = discussTime === 120 ? 180 : discussTime === 180 ? 60 : 120; $('timerBtn').innerHTML = Math.floor(discussTime/60) + ':' + (discussTime%60).toString().padStart(2,'0') + '<br><small>' + t('discuss') + '</small>'; };
 $('categoriesBtn').onclick = () => { renderCategories(); $('categoriesModal').classList.remove('hidden'); };
 $('closeCategories').onclick = () => $('categoriesModal').classList.add('hidden');
-function renderCategories() { $('categoryList').innerHTML = Object.keys(CATEGORIES).map(c => '<button class="category-btn ' + (selectedCategories.includes(c) ? 'selected' : '') + '" onclick="toggleCategory(\'' + c + '\')">' + c + '</button>').join(''); }
+function renderCategories() { $('categoryList').innerHTML = Object.keys(getCats()).map(c => '<button class="category-btn ' + (selectedCategories.includes(c) ? 'selected' : '') + '" onclick="toggleCategory(\'' + c + '\')">' + c + '</button>').join(''); }
 function toggleCategory(c) { selectedCategories = selectedCategories.includes(c) ? selectedCategories.filter(x => x !== c) : [...selectedCategories, c]; renderCategories(); }
 
 $('startLocal').onclick = () => {
-  if (players.length < 3) return alert('Need at least 3 players');
+  if (players.length < 3) return alert(lang === 'ur' ? 'کم از کم 3 کھلاڑی چاہیں' : 'Need at least 3 players');
+  const cats = getCats();
   const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
-  const word = CATEGORIES[cat][Math.floor(Math.random() * CATEGORIES[cat].length)];
+  const word = cats[cat][Math.floor(Math.random() * cats[cat].length)];
   const shuffled = [...players].sort(() => Math.random() - 0.5);
   window.localGame = { word, category: cat, imposters: shuffled.slice(0, impostersCount), players: [...players] };
   window.revealIdx = 0; showPass();
 };
 function showPass() {
   $('home').classList.add('hidden'); $('passPhone').classList.remove('hidden');
-  $('passTo').innerHTML = 'Pass to <strong>' + window.localGame.players[window.revealIdx] + '</strong>';
+  $('passTo').innerHTML = t('passTo') + ' <strong>' + window.localGame.players[window.revealIdx] + '</strong>';
   $('revealBtn').classList.remove('hidden'); $('secretCard').classList.add('hidden'); $('nextPlayer').classList.add('hidden'); $('startDiscussionBtn').classList.add('hidden');
 }
 $('revealBtn').onclick = () => {
   const n = window.localGame.players[window.revealIdx];
   const imp = window.localGame.imposters.includes(n);
-  $('secretCard').innerHTML = imp ? '<div style="color:#f87171;font-size:1.5rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + window.localGame.category + '</div>' : '<div style="font-size:1.8rem;font-weight:700">' + window.localGame.word + '</div><div class="hint">' + window.localGame.category + '</div>';
+  $('secretCard').innerHTML = imp ? '<div style="color:#f87171;font-size:1.5rem;font-weight:800">' + t('imposters').toUpperCase() + '</div><div class="hint">' + t('categories') + ': ' + window.localGame.category + '</div>' : '<div style="font-size:1.8rem;font-weight:700">' + window.localGame.word + '</div><div class="hint">' + window.localGame.category + '</div>';
   $('secretCard').classList.remove('hidden'); $('revealBtn').classList.add('hidden');
   window.revealIdx < window.localGame.players.length - 1 ? $('nextPlayer').classList.remove('hidden') : $('startDiscussionBtn').classList.remove('hidden');
 };
@@ -90,7 +138,7 @@ function startVote() {
 function castVote(t) { document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected')); event.target.classList.add('selected'); window.vote = t; $('finishVote').classList.remove('hidden'); }
 $('finishVote').onclick = () => {
   const was = window.localGame.imposters.includes(window.vote);
-  $('voteResults').innerHTML = was ? '<div style="color:#4ade80;font-size:1.4rem">Crew wins!</div>' : '<div style="color:#f87171;font-size:1.4rem">Imposter wins!</div><div>' + window.localGame.imposters.join(', ') + '</div>';
+  $('voteResults').innerHTML = was ? '<div style="color:#4ade80;font-size:1.4rem">' + t('crewWins') + '</div>' : '<div style="color:#f87171;font-size:1.4rem">' + t('imposterWins') + '</div><div>' + window.localGame.imposters.join(', ') + '</div>';
   $('voteResults').classList.remove('hidden'); $('finishVote').classList.add('hidden'); $('playAgain').classList.remove('hidden');
   if (!was) { $('winImposterName').textContent = window.localGame.imposters[0]; $('winReveal').classList.remove('hidden'); setTimeout(() => $('winReveal').classList.add('hidden'), 3000); }
 };
@@ -127,7 +175,7 @@ function setReady(id, isReady) {
 }
 function updateReadyCount() {
   const count = Object.values(ready).filter(Boolean).length;
-  $('readyCount').textContent = count + '/' + roster.length + ' ready';
+  $('readyCount').textContent = count + '/' + roster.length + ' ' + t('ready').toLowerCase();
 }
 function sendStream() {
   if (!stream || !camOn) return;
@@ -152,17 +200,17 @@ async function startStream() {
     stream.getAudioTracks().forEach(t => t.enabled = micOn);
     updateCam();
     sendStream();
-  } catch (e) { alert('Camera/mic denied'); }
+  } catch (e) { alert(lang === 'ur' ? 'کیمرا/مائیک رد' : 'Camera/mic denied'); }
 }
 $('micBtn').onclick = async () => {
   micOn = !micOn;
-  $('micBtn').textContent = micOn ? 'Mic On' : 'Mic Off';
+  $('micBtn').textContent = micOn ? t('micOn') : t('micOff');
   if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
   else if (micOn || camOn) await startStream();
 };
 $('camBtn').onclick = async () => {
   camOn = !camOn;
-  $('camBtn').textContent = camOn ? 'Camera On' : 'Camera Off';
+  $('camBtn').textContent = camOn ? t('camOn') : t('camOff');
   if (stream) {
     stream.getVideoTracks().forEach(t => t.enabled = camOn);
     updateCam();
@@ -200,7 +248,7 @@ function onCall(call) {
 function updateStart() { $('startGameBtn').classList.toggle('hidden', !(isHost && roster.length >= 2)); }
 
 $('createOnline').onclick = () => {
-  myName = $('onlineName').value.trim() || 'Host';
+  myName = $('onlineName').value.trim() || (lang === 'ur' ? 'ہوسٹ' : 'Host');
   localStorage.setItem('imposterName', myName);
   roomCode = genCode();
   peer = new Peer(roomCode);
@@ -209,13 +257,13 @@ $('createOnline').onclick = () => {
     showOnline(); slot(id, myName);
     peer.on('connection', onConn); peer.on('call', onCall); updateStart();
   });
-  peer.on('error', () => alert('Could not create room'));
+  peer.on('error', () => alert(lang === 'ur' ? 'کمرہ نہیں بن سکا' : 'Could not create room'));
 };
 $('joinOnline').onclick = () => {
-  myName = $('onlineName').value.trim() || 'Player';
+  myName = $('onlineName').value.trim() || (lang === 'ur' ? 'کھلاڑی' : 'Player');
   localStorage.setItem('imposterName', myName);
   const code = $('joinCode').value.trim().toLowerCase();
-  if (!code) return alert('Enter room code');
+  if (!code) return alert(lang === 'ur' ? 'کمرہ کوڈ درج کریں' : 'Enter room code');
   peer = new Peer();
   peer.on('open', id => {
     names[id] = myName;
@@ -226,28 +274,29 @@ $('joinOnline').onclick = () => {
       if (d.type === 'welcome') { setName(code, d.name); if (!document.getElementById('s-' + code)) slot(code, d.name); }
       if (d.type === 'role') { showRole(d.role, d.word, d.category); $('readyBtn').classList.remove('hidden'); }
     });
-    conn.on('error', () => alert('Could not join'));
+    conn.on('error', () => alert(lang === 'ur' ? 'شامل نہیں ہو سکے' : 'Could not join'));
     peer.on('call', onCall);
   });
 };
 function showOnline() {
   $('home').classList.add('hidden'); $('onlineRoom').classList.remove('hidden');
-  $('displayRoom').textContent = roomCode; $('roleDisplay').textContent = 'Waiting for game to start...';
+  $('displayRoom').textContent = roomCode; $('roleDisplay').textContent = t('waiting');
   $('readyBtn').classList.add('hidden');
 }
-$('copyLink').onclick = () => { navigator.clipboard.writeText(roomCode); alert('Copied: ' + roomCode); };
+$('copyLink').onclick = () => { navigator.clipboard.writeText(roomCode); alert(t('copy') + ': ' + roomCode); };
 $('leaveBtn').onclick = () => { stopStream(); location.reload(); };
 $('readyBtn').onclick = () => {
   setReady(peer.id, true);
-  $('readyBtn').textContent = 'Ready!';
+  $('readyBtn').textContent = t('ready') + '!';
   $('readyBtn').disabled = true;
   Object.values(conns).forEach(c => c.send({ type: 'ready' }));
   updateReadyCount();
 };
 $('startGameBtn').onclick = () => {
   if (!isHost || roster.length < 2) return;
+  const cats = getCats();
   const cat = selectedCategories[Math.floor(Math.random() * selectedCategories.length)];
-  const word = CATEGORIES[cat][Math.floor(Math.random() * CATEGORIES[cat].length)];
+  const word = cats[cat][Math.floor(Math.random() * cats[cat].length)];
   const shuffled = [...roster].sort(() => Math.random() - 0.5);
   const imps = shuffled.slice(0, Math.min(impostersCount, shuffled.length - 1)).map(p => p.id);
   roster.forEach(p => {
@@ -261,7 +310,7 @@ $('startGameBtn').onclick = () => {
 function showRole(role, word, cat) {
   const el = $('roleDisplay');
   el.classList.add('role-reveal');
-  el.innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">IMPOSTER</div><div class="hint">Category: ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
+  el.innerHTML = role === 'imposter' ? '<div style="color:#f87171;font-size:1.4rem;font-weight:800">' + t('imposters').toUpperCase() + '</div><div class="hint">' + t('categories') + ': ' + cat + '</div>' : '<div style="font-size:1.6rem;font-weight:700">' + word + '</div><div class="hint">' + cat + '</div>';
   setTimeout(() => el.classList.remove('role-reveal'), 600);
 }
 const p = new URLSearchParams(location.search); if (p.get('room')) { $('tabOnline').click(); $('joinCode').value = p.get('room'); }
