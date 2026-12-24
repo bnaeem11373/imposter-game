@@ -29,10 +29,19 @@
     --color-bg: #000000;
     --color-bg-dim: #000000;
     --color-surface: #07090d;
-    --color-line: #161b22;
-    --color-muted: #6e7c8a;
+    --color-line: #39ffe8;
+    --color-primary: #5dfff4;
+    --color-danger: #ff4d6a;
+    --color-muted: #8ea0b0;
     background: #000000;
     color: #f2f6f8;
+  }
+  body.dim .border-line,
+  body.dim .border-primary {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 70%, transparent);
+  }
+  body.dim .border-danger {
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-danger) 80%, transparent);
   }
   html[lang="ur"] body {
     font-family: "Noto Nastaliq Urdu", var(--font-sans);
