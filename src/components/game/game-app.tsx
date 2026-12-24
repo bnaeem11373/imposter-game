@@ -627,7 +627,7 @@ function OnlineScreen(props: {
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs tracking-widest text-muted">{t(lang, "roomCode")}</p>
-          <p className="text-2xl font-extrabold tracking-widest text-primary">{snap.code}</p>
+          <p className="text-2xl font-extrabold tracking-widest text-primary">{snap.code || "······"}</p>
         </div>
         <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}

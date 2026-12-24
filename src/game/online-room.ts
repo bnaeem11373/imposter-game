@@ -213,6 +213,7 @@ export class OnlineRoom {
   private stream: MediaStream | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private opened = false;
   private attempt = 0;
@@ -252,6 +253,7 @@ export class OnlineRoom {
   async create(name: string) {
     this.name = cleanName(name) || "Host";
     this.isHost = true;
+    this.attempt = 0;
     this.status = "connecting";
     this.emit();
     await this.openHost();
@@ -267,19 +269,23 @@ export class OnlineRoom {
       this.fail("join");
       return;
     }
-    const PeerCtor = await loadPeer();
-    if (this.closed) return;
-    const peer = new PeerCtor(peerOpts());
-    this.attach(peer);
-    this.joinTimer = setTimeout(() => {
-      if (this.status === "connecting") this.fail("join");
-    }, 12000);
+    try {
+      const PeerCtor = await loadPeer();
+      if (this.closed) return;
+      const peer = new PeerCtor(peerOpts());
+      this.attach(peer);
+      this.armConnectTimeout(12000);
+    } catch {
+      this.fail("join");
+    }
   }
 
   leave() {
     this.closed = true;
     this.listeners.clear();
     this.clearTimer();
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
     this.stopStream();
     this.peer?.destroy();
     this.peer = null;
@@ -370,17 +376,45 @@ export class OnlineRoom {
   }
 
   private async openHost() {
-    const PeerCtor = await loadPeer();
-    if (this.closed) return;
-    const code = makeCode();
-    const peer = new PeerCtor(code, peerOpts());
-    this.attach(peer);
+    try {
+      const PeerCtor = await loadPeer();
+      if (this.closed) return;
+      const code = makeCode();
+      const peer = new PeerCtor(code, peerOpts());
+      this.attach(peer);
+      this.armConnectTimeout(7000);
+    } catch {
+      this.fail("room");
+    }
+  }
+
+  private armConnectTimeout(ms: number) {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = setTimeout(() => {
+      if (this.closed || this.status !== "connecting") return;
+      if (this.isHost && this.attempt < 2) {
+        this.attempt += 1;
+        this.dropPeer();
+        void this.openHost();
+        return;
+      }
+      this.fail(this.isHost ? "room" : "join");
+    }, ms);
+  }
+
+  private dropPeer() {
+    const peer = this.peer;
+    this.peer = null;
+    this.opened = false;
+    peer?.destroy();
   }
 
   private attach(peer: Peer) {
     this.peer = peer;
     peer.on("open", (id) => {
-      if (this.closed) return;
+      if (this.closed || peer !== this.peer) return;
+      if (this.connectTimer) clearTimeout(this.connectTimer);
+      this.connectTimer = null;
       this.opened = true;
       this.selfId = id;
       if (this.isHost) {
@@ -403,19 +437,19 @@ export class OnlineRoom {
   }
 
   private onPeerError(type: string, peer: Peer) {
-    if (this.closed) return;
-    if (!this.opened && this.isHost && type === "unavailable-id" && this.attempt < 4) {
+    if (this.closed || peer !== this.peer) return;
+    if (!this.opened && this.isHost && type === "unavailable-id" && this.attempt < 2) {
       this.attempt += 1;
-      peer.destroy();
+      this.dropPeer();
       void this.openHost();
       return;
     }
-    if (!this.opened || (this.status === "connecting" && type === "peer-unavailable")) {
-      this.fail(type === "peer-unavailable" ? "join" : "room");
+    if (!this.opened || this.status === "connecting") {
+      this.fail(type === "peer-unavailable" || !this.isHost ? "join" : "room");
       return;
     }
     if (type === "peer-unavailable") return;
-    if (type === "network" || type === "socket-closed" || type === "server-error") this.fail(this.isHost ? "room" : "join");
+    if (type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") this.fail(this.isHost ? "room" : "join");
   }
 
   private bindData(conn: DataConnection, hostLink: boolean) {
@@ -790,9 +824,10 @@ export class OnlineRoom {
     this.emit();
     this.clearTimer();
     if (this.joinTimer) clearTimeout(this.joinTimer);
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
     this.stopStream();
-    this.peer?.destroy();
-    this.peer = null;
+    this.dropPeer();
   }
 
   private snapshot(): RoomSnap {
