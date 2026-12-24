@@ -466,7 +466,7 @@ export function GameApp() {
   );
 
   return (
-    <main className="mx-auto flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <main className="mx-auto flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
@@ -650,7 +650,7 @@ export function GameApp() {
       )}
 
       {!splash && (
-        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
+        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] right-6 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
           <Settings className="size-4" />
         </button>
       )}
