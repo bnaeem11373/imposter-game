@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
@@ -210,9 +210,12 @@ function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean })
   );
 }
 
+const quietIds = new Set<string>();
+
 function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [quiet, setQuiet] = useState(() => quietIds.has(seat.id));
   useEffect(() => {
     const video = videoRef.current;
     const audio = audioRef.current;
@@ -222,10 +225,11 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
     }
     if (audio) {
       audio.srcObject = self ? null : seat.stream;
+      audio.muted = !self && quiet;
       audio.volume = 1;
       if (seat.stream && !self) void audio.play().catch(() => {});
     }
-  }, [seat.stream, seat.cam, self]);
+  }, [seat.stream, seat.cam, self, quiet]);
   useEffect(() => watchVoice((level) => {
     if (audioRef.current) audioRef.current.volume = level;
   }), []);
@@ -238,6 +242,23 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
+      {!self && (
+        <button
+          type="button"
+          className="absolute bottom-1 right-1 z-10 grid size-7 place-items-center rounded-full bg-bg text-fg"
+          aria-pressed={quiet}
+          aria-label={quiet ? "Hear this player again" : "Mute this player on your phone"}
+          onClick={() => {
+            const next = !quiet;
+            if (next) quietIds.add(seat.id);
+            else quietIds.delete(seat.id);
+            setQuiet(next);
+            if (audioRef.current) audioRef.current.muted = next;
+          }}
+        >
+          {quiet ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
+        </button>
+      )}
       <VoiceMeter stream={seat.stream} on={seat.mic} />
     </div>
   );
