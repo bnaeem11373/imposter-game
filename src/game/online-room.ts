@@ -85,11 +85,11 @@ export function roomCodeFrom(raw: string): string {
   const text = raw.trim();
   const fromQuery = text.match(/[?&]room=([a-z0-9]+)/i)?.[1];
   const source = fromQuery ?? text;
-  return source.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+  return source.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4);
 }
 
 function makeCode(): string {
-  const bytes = new Uint8Array(6);
+  const bytes = new Uint8Array(4);
   crypto.getRandomValues(bytes);
   let s = "";
   for (const b of bytes) s += ALPHABET[b % ALPHABET.length]!;
@@ -309,7 +309,7 @@ export class OnlineRoom {
 
   async resume(saved: { name: string; code: string; isHost: boolean; selfId: string }) {
     this.name = cleanName(saved.name) || "Player";
-    this.code = saved.code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+    this.code = saved.code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4);
     this.selfId = saved.selfId;
     this.isHost = saved.isHost;
     this.keepCode = true;

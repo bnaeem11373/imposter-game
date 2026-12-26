@@ -512,17 +512,17 @@ export function GameApp() {
 
   const settings = (
     <div className="grid grid-cols-3 gap-2">
-      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
-        <span className="block text-lg font-bold">{k}</span>
-        <span className="text-xs text-muted">{imposterLabel(lang, k)}</span>
+      <button type="button" className="flex min-h-14 flex-col items-center justify-center rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
+        <span className="text-lg font-bold leading-none">{k}</span>
+        <span className="mt-1 text-xs leading-tight text-muted">{imposterLabel(lang, k)}</span>
       </button>
-      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setCatOpen(true)}>
-        <span className="block text-sm font-semibold">{t(lang, "categories")}</span>
-        <span className="text-xs text-muted">{cats.length}</span>
+      <button type="button" className="flex min-h-14 flex-col items-center justify-center rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setCatOpen(true)}>
+        <span className="text-lg font-bold leading-none">{cats.length}</span>
+        <span className="mt-1 text-xs leading-tight text-muted">{t(lang, "categories")}</span>
       </button>
-      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
-        <span className="block text-lg font-bold">{clock(seconds * 1000)}</span>
-        <span className="text-xs text-muted">{t(lang, "discuss")}</span>
+      <button type="button" className="flex min-h-14 flex-col items-center justify-center rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
+        <span className="text-lg font-bold leading-none">{clock(seconds * 1000)}</span>
+        <span className="mt-1 text-xs leading-tight text-muted">{t(lang, "discuss")}</span>
       </button>
     </div>
   );
@@ -620,7 +620,7 @@ export function GameApp() {
               <Btn onClick={() => { const n = remember(name); online.create(n || (lang === "ar" ? "المضيف" : lang === "ur" ? "ہوسٹ" : "Host")); }}>{snap?.status === "connecting" ? t(lang, "connecting") : t(lang, "createRoom")}</Btn>
               <p className="text-center text-sm text-muted">{t(lang, "or")}</p>
               <label className="sr-only" htmlFor="code">{t(lang, "roomCode")}</label>
-              <input id="code" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code); } }} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              <input id="code" value={code} maxLength={4} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code); } }} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" className="min-h-11 rounded-card border border-line bg-bg px-3 text-center text-base tracking-[0.3em] outline-none focus:border-primary" />
               <Btn tone="surface" onClick={() => online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code)}>{t(lang, "joinRoom")}</Btn>
             </section>
           )}
@@ -948,7 +948,7 @@ function OnlineScreen(props: {
       <div className="flex shrink-0 items-center justify-between gap-2 pe-12">
         <div className="min-w-0">
           <p className="text-xs leading-tight text-muted">{t(lang, "roomCode")}</p>
-          <p dir="ltr" className={`truncate font-extrabold tracking-[0.18em] text-primary ${tight ? "text-xl" : "text-2xl"}`}>{snap.code || "······"}</p>
+          <p dir="ltr" className={`truncate font-extrabold tracking-[0.18em] text-primary ${tight ? "text-xl" : "text-2xl"}`}>{snap.code || "····"}</p>
         </div>
         <button type="button" aria-label={props.copied ? t(lang, "copied") : t(lang, "copy")} onClick={props.onCopy} className="grid size-11 shrink-0 place-items-center rounded-card border border-line text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
