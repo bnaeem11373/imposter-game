@@ -444,6 +444,7 @@ export function GameApp() {
   }, [snap?.phase]);
 
   function changeLang(next: Lang) {
+    if (local || (snap?.status === "in-room" && snap.phase !== "lobby")) return;
     setLang(next);
     localStorage.setItem("imposterLang", next);
     setCats(Object.keys(WORDS[next]));
@@ -528,7 +529,7 @@ export function GameApp() {
   );
 
   return (
-    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden px-4 pt-[calc(max(0.75rem,env(safe-area-inset-top))+0.7rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
@@ -708,11 +709,14 @@ export function GameApp() {
           <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
             <h2 className="mb-4 text-xl font-bold text-primary">{t(lang, "settings")}</h2>
             <div className="mb-4 flex gap-2">
-              {(["en", "ur", "ar"] as const).map((item) => (
-                <button key={item} type="button" onClick={() => changeLang(item)} className={`min-h-11 flex-1 rounded-card border px-2 text-sm ${lang === item ? "border-primary bg-primary text-bg" : "border-line text-muted"}`}>
-                  {item === "en" ? "EN" : item === "ur" ? "اردو" : "عربي"}
-                </button>
-              ))}
+              {(["en", "ur", "ar"] as const).map((item) => {
+                const locked = !!local || (snap?.status === "in-room" && snap.phase !== "lobby");
+                return (
+                  <button key={item} type="button" disabled={locked} onClick={() => changeLang(item)} className={`min-h-11 flex-1 rounded-card border px-2 text-sm disabled:opacity-45 ${lang === item ? "border-primary bg-primary text-bg" : "border-line text-muted"}`}>
+                    {item === "en" ? "EN" : item === "ur" ? "اردو" : "عربي"}
+                  </button>
+                );
+              })}
             </div>
             <button type="button" className="mb-4 flex min-h-11 w-full items-center justify-between rounded-card border border-line px-3 text-sm" onClick={() => { const next = !dim; setDim(next); localStorage.setItem("imposterDim", next ? "1" : "0"); }}>
               <span>{t(lang, "darkMode")}</span>
@@ -734,7 +738,7 @@ export function GameApp() {
       )}
 
       {!splash && (
-        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(0.75rem,env(safe-area-inset-top))] end-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
+        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[calc(max(0.75rem,env(safe-area-inset-top))+0.35rem)] end-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
           <Settings className="size-4" />
         </button>
       )}

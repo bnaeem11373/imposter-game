@@ -105,7 +105,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 1.5rem 1.25rem 4.5rem;
+  padding: calc(max(1.5rem, env(safe-area-inset-top)) + 0.6rem) 1.25rem 4.5rem;
   background:
     radial-gradient(ellipse at 50% 36%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 58%),
     var(--color-bg);
@@ -172,7 +172,8 @@
   margin: 0;
   font-size: clamp(2.6rem, 13vw, 4.4rem);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.25;
+  padding-top: 0.15em;
   letter-spacing: 0.18em;
 }
 .splash-word span {
@@ -598,11 +599,20 @@ html[lang="ar"] .look-kicker {
 
 html[lang="ur"] .app-shell,
 html[lang="ar"] .app-shell {
-  line-height: 1.35;
+  line-height: 1.8;
 }
-html[lang="ur"] .app-shell :is(h1, h2, p, button, span):not(.secret-word):not(.clock),
-html[lang="ar"] .app-shell :is(h1, h2, p, button, span):not(.secret-word):not(.clock) {
-  line-height: 1.35;
+html[lang="ur"] .app-shell :is(h1, h2, p, button, label, input, li):not(.secret-word):not(.clock),
+html[lang="ar"] .app-shell :is(h1, h2, p, button, label, input, li):not(.secret-word):not(.clock) {
+  line-height: 1.85;
+  overflow: visible;
+}
+html[lang="ur"] .app-shell :is(h1, h2, p, button, label):not(.secret-word):not(.clock) {
+  line-height: 2.25;
+  padding-top: 0.18em;
+  padding-bottom: 0.08em;
+}
+html[lang="ur"] .app-shell span:not(.secret-word):not(.clock):not(.lift-floor) {
+  line-height: 2.05;
 }
 html[lang="ur"] .stage-in,
 html[lang="ar"] .stage-in,
@@ -895,9 +905,17 @@ html[lang="ar"] .text-xl {
 }
 html[lang="ur"] .lift-name,
 html[lang="ar"] .lift-name {
+  height: auto;
+  min-height: 1.8em;
+  flex-basis: auto;
+  overflow: visible;
   font-size: 0.82rem;
-  line-height: 1.7;
+  line-height: 2.15;
   white-space: normal;
+}
+html[lang="ar"] .lift-name {
+  min-height: 1.5em;
+  line-height: 1.75;
 }
 html[lang="ur"] .lift-tag,
 html[lang="ar"] .lift-tag {
