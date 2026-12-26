@@ -4,7 +4,7 @@ import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodies";
-import { setMusicVolume, setVoiceVolume, watchVoice } from "@/game/ambience";
+import { setMusicVolume, setVoiceVolume, unlockAudio, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { Hoodie } from "@/components/game/hoodie";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
@@ -373,7 +373,10 @@ export function GameApp() {
     probe.volume = 0.4;
     const iosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     setVoiceWorks(!iosDevice && Math.abs(probe.volume - 0.4) < 0.05);
-    const start = () => setMusicVolume(Number(localStorage.getItem("imposterMusicVol") ?? String(musicLevel)));
+    const start = () => {
+      unlockAudio();
+      setMusicVolume(Number(localStorage.getItem("imposterMusicVol") ?? String(musicLevel)));
+    };
     document.addEventListener("pointerdown", start);
     const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setInstalled(ios || window.matchMedia("(display-mode: standalone)").matches);
@@ -565,7 +568,7 @@ export function GameApp() {
           {mode === "local" ? (
             <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
               <p className={`shrink-0 text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+              <div className={players.length ? "flex min-h-0 flex-1 flex-col gap-1 overflow-hidden" : "flex flex-col gap-1"}>
                 {players.map((player) => (
                   <div key={player.name} className="flex items-center gap-1.5">
                     <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>

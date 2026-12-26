@@ -175,8 +175,8 @@ export function RevealLift({
                 const imp = keys.some((key) => guilty.has(key));
                 const alive = crewWins ? !imp : imp;
                 return (
-                  <div key={`${player.id ?? player.name}-${index}`} className="lift-person">
-                    <span className={open ? (alive ? "hood-step" : "hood-down") : "hood-bob"}>
+                  <div key={`${player.id ?? player.name}-${index}`} className={`lift-person ${imp ? "hood-star" : ""}`}>
+                    <span className={`${open ? (alive ? "hood-step" : "hood-down") : "hood-bob"} ${imp ? "hood-guilty" : ""}`}>
                       <Hoodie color={hood.hex} eye={hood.eye} out={open && !alive} />
                     </span>
                     <span dir="auto" className="lift-name">{player.name}</span>

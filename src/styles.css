@@ -795,7 +795,17 @@ html[lang="ar"] .text-xl {
 .lift-crowd .lift-person { max-width: none; }
 .lift-crowd .lift-name { font-size: 0.58rem; }
 .lift-crowd .lift-tag { font-size: 0.48rem; letter-spacing: 0; }
-.lift-open .hood-guilty { z-index: 4; }
+.lift-person.hood-star { z-index: 5; }
+.hood-guilty svg {
+  filter: drop-shadow(0 0 8px #ff4d6a) drop-shadow(0 0 18px #ff3355);
+}
+.lift-open .hood-guilty.hood-step svg {
+  width: 124%;
+  animation: imp-glow 1s ease-in-out infinite;
+}
+@keyframes imp-glow {
+  50% { filter: drop-shadow(0 0 12px #fff) drop-shadow(0 0 22px #ff4d6a) drop-shadow(0 0 36px #ff2048); }
+}
 .hood-step,
 .hood-bob,
 .hood-down {

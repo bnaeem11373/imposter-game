@@ -1,5 +1,6 @@
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let cues: GainNode | null = null;
 let step = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let musicLevel = 0.35;
@@ -16,6 +17,9 @@ function context() {
   master = ctx.createGain();
   master.gain.value = musicLevel;
   master.connect(ctx.destination);
+  cues = ctx.createGain();
+  cues.gain.value = 0.7;
+  cues.connect(ctx.destination);
   return ctx;
 }
 
@@ -39,44 +43,61 @@ function tone(freq: number, seconds: number, amount: number) {
   osc.stop(now + seconds + 0.05);
 }
 
+let pending: "ride" | "arrive" | "reveal" | null = null;
+
 function buzz(freq: number, seconds: number, amount: number, type: OscillatorType, sweep = 0) {
-  if (!ctx || !master) return;
+  if (!ctx || !cues) return;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
   osc.type = type;
   const now = ctx.currentTime;
   osc.frequency.setValueAtTime(freq, now);
-  if (sweep) osc.frequency.linearRampToValueAtTime(freq + sweep, now + seconds);
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(type === "sawtooth" ? 240 : 1400, now);
+  if (sweep) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + sweep), now + seconds);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(amount, now + 0.08);
+  gain.gain.exponentialRampToValueAtTime(amount, now + 0.03);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(master);
+  osc.connect(gain);
+  gain.connect(cues);
   osc.start(now);
   osc.stop(now + seconds + 0.05);
 }
 
-function cue(kind: "ride" | "arrive" | "reveal") {
-  const audio = context();
-  if (!audio || !master || musicLevel < 0.02) return;
-  void audio.resume();
+function sound(kind: "ride" | "arrive" | "reveal") {
   if (kind === "ride") {
-    buzz(78, 1.5, 0.16, "sawtooth", 54);
-    buzz(156, 1.5, 0.05, "triangle", 30);
+    buzz(196, 1.3, 0.55, "square", 220);
+    buzz(392, 1.3, 0.28, "triangle", 200);
     return;
   }
   if (kind === "arrive") {
-    buzz(523.25, 0.45, 0.12, "sine");
-    buzz(784, 0.7, 0.07, "sine");
+    buzz(880, 0.55, 0.5, "square");
+    buzz(1318, 0.8, 0.28, "triangle");
     return;
   }
-  buzz(659.25, 0.55, 0.14, "sine");
-  buzz(987.77, 0.8, 0.09, "sine");
-  buzz(1318.5, 1.05, 0.05, "triangle");
+  buzz(523, 0.7, 0.5, "square");
+  buzz(784, 0.95, 0.36, "square");
+  buzz(1046, 1.2, 0.22, "triangle");
+}
+
+async function cue(kind: "ride" | "arrive" | "reveal") {
+  const audio = context();
+  if (!audio || !master || musicLevel < 0.02) return;
+  pending = kind;
+  try { await audio.resume(); } catch { return; }
+  if (audio.state !== "running" || pending !== kind) return;
+  pending = null;
+  sound(kind);
+}
+
+export function unlockAudio() {
+  const audio = context();
+  if (!audio) return;
+  void audio.resume().then(() => {
+    if (audio.state === "running" && pending) {
+      const next = pending;
+      pending = null;
+      sound(next);
+    }
+  });
 }
 
 export function playRide() {
