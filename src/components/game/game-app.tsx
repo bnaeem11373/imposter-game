@@ -93,6 +93,7 @@ function useOnline() {
     start: (opts: { k: 1 | 2; discussMs: number; categories: Record<string, string[]> }) => ref.current?.start(opts),
     ready: () => ref.current?.ready(),
     forceDiscuss: () => ref.current?.forceDiscuss(),
+    beginTalk: () => ref.current?.beginTalk(),
     skip: () => ref.current?.skipToVote(),
     vote: (picks: string[]) => ref.current?.castVote(picks),
     again: () => ref.current?.playAgain(),
@@ -641,6 +642,7 @@ export function GameApp() {
           onStart={() => online.start({ k, discussMs: seconds * 1000, categories: map })}
           onReady={online.ready}
           onForce={online.forceDiscuss}
+          onBegin={online.beginTalk}
           onSkip={online.skip}
           onVote={() => online.vote(picks)}
           onAgain={online.again}
@@ -898,6 +900,7 @@ function OnlineScreen(props: {
   onStart: () => void;
   onReady: () => void;
   onForce: () => void;
+  onBegin: () => void;
   onSkip: () => void;
   onVote: () => void;
   onAgain: () => void;
@@ -910,8 +913,6 @@ function OnlineScreen(props: {
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
-  const [seenCall, setSeenCall] = useState<string | null>(null);
-  const showCall = snap.phase === "discuss" && !!firstSeat && seenCall !== firstSeat.id;
   const tight = snap.phase === "roles" || snap.phase === "results";
   const myFloor = Math.max(1, snap.seats.findIndex((seat) => seat.id === snap.selfId) + 1);
 
@@ -974,19 +975,29 @@ function OnlineScreen(props: {
             word={snap.role.word}
             category={snap.role.category}
           />
-          <p className="mt-2 text-center text-sm text-muted">{snap.seats.filter((s) => s.ready).length}/{snap.seats.length} {t(lang, "ready")}</p>
+          <p className="mt-2 shrink-0 text-center text-sm text-muted">{snap.seats.filter((s) => s.ready).length}/{snap.seats.length} {t(lang, "ready")}</p>
           <Btn disabled={!roleReady || iAmReady} onClick={props.onReady}>{iAmReady ? t(lang, "readyBang") : t(lang, "ready")}</Btn>
-          {snap.isHost && <Btn tone="surface" onClick={props.onForce}>{t(lang, "forceDiscuss")}</Btn>}
+          {snap.isHost && <button type="button" onClick={props.onForce} className="mt-1 text-sm text-muted">{t(lang, "forceDiscuss")}</button>}
         </div>
       )}
 
-      {snap.phase === "discuss" && (
-        <div key="discuss" className="stage-in text-center">
-          {snap.firstId && snap.seats.some((seat) => seat.id === snap.firstId) && (
+      {snap.phase === "discuss" && !snap.discussEndsAt && firstSeat && (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
+          <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="h-16 w-16 object-contain" />
+          <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28" />
+          <p dir="auto" className="text-4xl font-extrabold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</p>
+          <p className="text-sm text-muted">{t(lang, "speaksFirst")}</p>
+          {snap.isHost ? <Btn onClick={props.onBegin}>{t(lang, "startDiscuss")}</Btn> : <p className="text-muted">{t(lang, "waiting")}</p>}
+        </div>
+      )}
+
+      {snap.phase === "discuss" && snap.discussEndsAt && (
+        <div key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+          {firstSeat && (
             <p className="mb-2 flex items-center justify-center gap-2 text-sm">
               <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="size-8 object-contain" />
-              <Hoodie color={hoodOf(hoods.get(snap.firstId) ?? "cyan").hex} eye={hoodOf(hoods.get(snap.firstId) ?? "cyan").eye} className="h-10 w-7" />
-              <span className="font-bold">{snap.seats.find((seat) => seat.id === snap.firstId)?.id === snap.selfId ? t(lang, "you") : snap.seats.find((seat) => seat.id === snap.firstId)?.name}</span>
+              <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-10 w-7" />
+              <span className="font-bold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</span>
               <span className="text-muted">{t(lang, "speaksFirst")}</span>
             </p>
           )}
@@ -1034,11 +1045,6 @@ function OnlineScreen(props: {
           compact
           onAgain={snap.isHost ? props.onAgain : undefined}
         />
-      )}
-      {showCall && firstSeat && (
-        <GhostCall lang={lang} name={firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name} hood={hoods.get(firstSeat.id) ?? "cyan"}>
-          <Btn onClick={() => setSeenCall(firstSeat.id)}>{t(lang, "gotIt")}</Btn>
-        </GhostCall>
       )}
     </section>
   );

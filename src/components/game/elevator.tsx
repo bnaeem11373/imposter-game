@@ -134,7 +134,7 @@ export function RevealLift({
   }, []);
 
   return (
-    <section className={`lift flex min-h-0 flex-col ${compact ? "lift-compact" : "flex-1"} ${open ? "lift-open lift-reveal" : "lift-climb"}`}>
+    <section className={`lift flex min-h-0 flex-1 flex-col ${compact ? "lift-compact" : ""} ${open ? "lift-open lift-reveal" : "lift-climb"}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>
@@ -203,7 +203,7 @@ export function RoleLift({
   }, [floor]);
 
   return (
-    <section className={`lift lift-compact ${open ? "lift-open lift-reveal" : ""}`}>
+    <section className={`lift lift-compact flex min-h-0 flex-1 flex-col ${open ? "lift-open lift-reveal" : ""}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>

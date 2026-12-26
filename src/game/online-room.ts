@@ -397,7 +397,18 @@ export class OnlineRoom {
   }
 
   forceDiscuss() {
-    if (this.isHost && this.phase === "roles") this.startDiscuss();
+    if (this.isHost && this.phase === "roles") this.armDiscuss();
+  }
+
+  beginTalk() {
+    if (!this.isHost || this.phase !== "discuss" || this.discussEndsAt) return;
+    this.clearTimer();
+    this.discussEndsAt = Date.now() + this.discussMs;
+    this.broadcast({ t: "phase", phase: "discuss", remainingMs: this.discussMs, firstId: this.firstId ?? undefined });
+    this.timer = setTimeout(() => {
+      if (this.phase === "discuss") this.startVote();
+    }, this.discussMs);
+    this.emit();
   }
 
   skipToVote() {
@@ -711,7 +722,7 @@ export class OnlineRoom {
         this.banner = msg.notice ?? null;
       } else if (msg.phase === "discuss") {
         this.phase = "discuss";
-        this.discussEndsAt = Date.now() + (msg.remainingMs ?? 120_000);
+        this.discussEndsAt = typeof msg.remainingMs === "number" ? Date.now() + msg.remainingMs : null;
         this.firstId = msg.firstId ?? null;
       } else {
         this.phase = "vote";
@@ -772,19 +783,16 @@ export class OnlineRoom {
     this.readyIds.add(id);
     this.broadcast({ t: "ready-set", ids: [...this.readyIds] });
     this.emit();
-    if (this.phase === "roles" && this.expected.length > 0 && this.expected.every((pid) => this.readyIds.has(pid))) this.startDiscuss();
+    if (this.phase === "roles" && this.expected.length > 0 && this.expected.every((pid) => this.readyIds.has(pid))) this.armDiscuss();
   }
 
-  private startDiscuss() {
+  private armDiscuss() {
     this.clearTimer();
     const pool = this.expected.length > 0 ? this.expected : this.roster.map((p) => p.id);
     this.firstId = pool[Math.floor(Math.random() * pool.length)] ?? null;
     this.phase = "discuss";
-    this.discussEndsAt = Date.now() + this.discussMs;
-    this.broadcast({ t: "phase", phase: "discuss", remainingMs: this.discussMs, firstId: this.firstId ?? undefined });
-    this.timer = setTimeout(() => {
-      if (this.phase === "discuss") this.startVote();
-    }, this.discussMs);
+    this.discussEndsAt = null;
+    this.broadcast({ t: "phase", phase: "discuss", firstId: this.firstId ?? undefined });
     this.emit();
   }
 
@@ -852,8 +860,13 @@ export class OnlineRoom {
     this.send(id, { t: "role", kind, category: this.category, k: this.k });
     if (kind === "crew" && this.dealtWord) this.send(id, { t: "secret", word: this.dealtWord });
     this.send(id, { t: "ready-set", ids: [...this.readyIds] });
-    if (this.phase === "discuss" && this.discussEndsAt) {
-      this.send(id, { t: "phase", phase: "discuss", remainingMs: Math.max(0, this.discussEndsAt - Date.now()), firstId: this.firstId ?? undefined });
+    if (this.phase === "discuss") {
+      this.send(id, {
+        t: "phase",
+        phase: "discuss",
+        ...(this.discussEndsAt ? { remainingMs: Math.max(0, this.discussEndsAt - Date.now()) } : {}),
+        firstId: this.firstId ?? undefined,
+      });
     } else if (this.phase === "vote") {
       this.send(id, { t: "phase", phase: "vote" });
       this.send(id, { t: "progress", votesIn: this.votes.size, voters: this.expected.length });

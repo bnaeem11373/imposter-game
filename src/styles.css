@@ -702,12 +702,12 @@ html[lang="ar"] .text-xl {
   box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.55);
 }
 .lift-compact .lift-car {
-  height: 8.6rem;
-  min-height: 0;
-  flex: none;
+  height: auto;
+  min-height: 14rem;
+  flex: 1;
 }
-.lift-compact .lift-floor { font-size: 1.7rem; }
-.lift-compact .secret-word { font-size: 1.7rem; }
+.lift-compact .lift-floor { font-size: 2rem; }
+.lift-compact .secret-word { font-size: 2.2rem; }
 .lift-hall,
 .lift-shaft,
 .lift-lamp,
@@ -736,8 +736,8 @@ html[lang="ar"] .text-xl {
   to { background-position: 0 240px; }
 }
 .lift-lamp {
-  z-index: 3;
-  top: 16px;
+  z-index: 1;
+  top: 8px;
   left: 22%;
   width: 56%;
   height: 5px;
@@ -752,22 +752,25 @@ html[lang="ar"] .text-xl {
   50% { opacity: 0.35; }
 }
 .lift-crew {
+  top: 22px;
   left: 7%;
   right: 7%;
-  bottom: 6%;
+  bottom: 8px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 78%;
+  height: auto;
 }
 .lift-person {
   position: relative;
   z-index: 2;
   display: flex;
+  height: 100%;
   min-width: 0;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   max-width: 5.4rem;
   border: 0;
   background: transparent;
@@ -776,14 +779,27 @@ html[lang="ar"] .text-xl {
 }
 .lift-open .hood-guilty { z-index: 4; }
 .lift-open .hood-crew { opacity: 0.42; }
-.hood-step {
-  display: block;
+.hood-step,
+.hood-bob {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  justify-content: center;
   width: 100%;
+}
+.hood-step svg,
+.hood-bob svg {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+}
+.hood-step {
   transform-origin: 50% 100%;
   animation: step-off 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
 @keyframes step-off {
-  to { transform: translateY(-16%) scale(1.2); }
+  to { transform: translateY(-4%) scale(1.06); }
 }
 .lift-tag {
   margin-top: 0.1rem;
@@ -795,8 +811,6 @@ html[lang="ar"] .text-xl {
 }
 .hood-wait { opacity: 0.35; }
 .hood-bob {
-  display: block;
-  width: 100%;
   transform-origin: 50% 100%;
   animation: hood-bob 2.8s ease-in-out infinite;
 }
