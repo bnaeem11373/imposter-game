@@ -767,8 +767,8 @@ html[lang="ar"] .text-xl {
   padding: 0;
   color: inherit;
 }
-.hood-guilty { z-index: 8; }
-.hood-crew { opacity: 0.42; }
+.lift-open .hood-guilty { z-index: 4; }
+.lift-open .hood-crew { opacity: 0.42; }
 .hood-step {
   display: block;
   width: 100%;

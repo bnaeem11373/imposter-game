@@ -147,7 +147,7 @@ export function RevealLift({
             const keys = [player.id, player.name].filter((item): item is string => !!item).map((item) => item.trim().toLocaleLowerCase());
             const imp = keys.some((key) => guilty.has(key));
             return (
-              <div key={`${player.id ?? player.name}-${index}`} className={`lift-person ${imp ? "hood-guilty" : "hood-crew"}`}>
+              <div key={`${player.id ?? player.name}-${index}`} className={`lift-person ${open ? (imp ? "hood-guilty" : "hood-crew") : ""}`}>
                 <span className={open && imp ? "hood-step" : "hood-bob"}>
                   <Hoodie color={hood.hex} eye={hood.eye} />
                 </span>
