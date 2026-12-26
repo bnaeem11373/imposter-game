@@ -701,6 +701,13 @@ html[lang="ar"] .text-xl {
   background: #05080e;
   box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.55);
 }
+.lift-compact .lift-car {
+  height: 8.6rem;
+  min-height: 0;
+  flex: none;
+}
+.lift-compact .lift-floor { font-size: 1.7rem; }
+.lift-compact .secret-word { font-size: 1.7rem; }
 .lift-hall,
 .lift-shaft,
 .lift-lamp,

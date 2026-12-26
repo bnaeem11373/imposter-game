@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
@@ -7,7 +7,7 @@ import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodi
 import { setMusicVolume, setVoiceVolume, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { Hoodie } from "@/components/game/hoodie";
-import { Elevator, RevealLift } from "@/components/game/elevator";
+import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
 
 type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "reveal";
 type Crew = { name: string; hood: HoodId };
@@ -214,9 +214,10 @@ function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean })
   );
 }
 
-function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
+function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat: Seat; self: boolean; youLabel: string; hood: HoodId; delay?: number; compact?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const paint = hoodOf(hood);
   useEffect(() => {
     const video = videoRef.current;
     const audio = audioRef.current;
@@ -235,10 +236,14 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
   }), []);
   const show = Boolean(seat.stream) && seat.cam;
   return (
-    <div className="tile-in relative aspect-square overflow-hidden rounded-card border border-line bg-bg" style={{ animationDelay: `${delay * 60}ms` }}>
+    <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-16" : "aspect-square"}`} style={{ animationDelay: `${delay * 60}ms` }}>
       <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
       <audio ref={audioRef} autoPlay playsInline />
-      {!show && <AlienFace src={portrait} className="size-full" />}
+      {!show && (
+        <span className="flex size-full items-end justify-center bg-[#05080e] pb-3">
+          <Hoodie color={paint.hex} eye={paint.eye} className={compact ? "h-14" : "h-[78%]"} />
+        </span>
+      )}
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
@@ -907,13 +912,15 @@ function OnlineScreen(props: {
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
   const [seenCall, setSeenCall] = useState<string | null>(null);
   const showCall = snap.phase === "discuss" && !!firstSeat && seenCall !== firstSeat.id;
+  const tight = snap.phase === "roles" || snap.phase === "results";
+  const myFloor = Math.max(1, snap.seats.findIndex((seat) => seat.id === snap.selfId) + 1);
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 pe-14">
+    <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div className="flex shrink-0 items-center justify-between gap-2 pe-14">
         <div className="min-w-0">
           <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
-          <p dir="ltr" className="truncate text-3xl font-extrabold tracking-[0.18em] text-primary">{snap.code || "······"}</p>
+          <p dir="ltr" className={`truncate font-extrabold tracking-[0.18em] text-primary ${tight ? "text-2xl" : "text-3xl"}`}>{snap.code || "······"}</p>
         </div>
         <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
@@ -925,22 +932,22 @@ function OnlineScreen(props: {
       {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
-      <div className={snap.seats.length < 2 ? "mx-auto w-full max-w-56" : snap.seats.length >= 7 ? "grid grid-cols-3 gap-1.5" : "grid grid-cols-2 gap-2"}>
+      <div className={`shrink-0 ${tight || snap.seats.length >= 7 ? "grid grid-cols-4 gap-1" : snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}`}>
         {snap.seats.map((seat, index) => (
-          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} portrait={faces.get(seat.id) ?? ""} delay={index} />
+          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} />
         ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={props.onMic} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+      <div className="grid shrink-0 grid-cols-3 gap-2">
+        <button type="button" onClick={props.onMic} className={`flex flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${tight ? "min-h-11" : "min-h-16"} ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           {snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}
         </button>
-        <button type="button" onClick={props.onCam} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+        <button type="button" onClick={props.onCam} className={`flex flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${tight ? "min-h-11" : "min-h-16"} ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
           {snap.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
           {snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}
         </button>
-        <button type="button" onClick={props.onLeave} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line px-1 py-2 text-center text-xs text-fg">
+        <button type="button" onClick={props.onLeave} className={`flex flex-col items-center justify-center gap-1 rounded-card border border-line px-1 py-2 text-center text-xs text-fg ${tight ? "min-h-11" : "min-h-16"}`}>
           <LogOut className="size-4" />
           {t(lang, "leave")}
         </button>
@@ -956,36 +963,21 @@ function OnlineScreen(props: {
       {snap.status === "in-room" && snap.phase === "lobby" && !snap.isHost && <p className="text-center text-muted">{t(lang, "waiting")}</p>}
       {snap.status === "in-room" && snap.phase === "lobby" && !snap.isHost && <p className="text-center text-sm text-muted">{t(lang, "hostPicks")}</p>}
 
-      {snap.role && snap.phase !== "results" && snap.phase !== "lobby" && (
-        <div key={snap.role.kind} className="role-flip rounded-card border border-line bg-surface p-5 text-center">
-          {props.hideRole ? (
-            <p className="text-muted">{t(lang, "hide")}</p>
-          ) : snap.role.kind === "imposter" ? (
-            <>
-              <p dir="auto" className="secret-word text-danger">{lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")}</p>
-              <p className="mt-3 text-sm text-muted">{t(lang, "categoryLabel")}: {snap.role.category}</p>
-            </>
-          ) : snap.role.word ? (
-            <>
-              <p dir="auto" className="secret-word">{snap.role.word}</p>
-              <p className="mt-3 text-sm text-muted">{snap.role.category}</p>
-            </>
-          ) : (
-            <p className="text-muted">{t(lang, "receiving")}</p>
-          )}
-          <button type="button" onClick={props.onHide} className="mx-auto mt-3 inline-flex min-h-11 items-center gap-2 text-sm text-primary">
-            {props.hideRole ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-            {props.hideRole ? t(lang, "show") : t(lang, "hide")}
-          </button>
-        </div>
-      )}
-
-      {snap.phase === "roles" && (
-        <>
-          <p className="text-center text-sm text-muted">{snap.seats.filter((s) => s.ready).length}/{snap.seats.length} {t(lang, "ready")}</p>
+      {snap.phase === "roles" && snap.role && (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <RoleLift
+            lang={lang}
+            floor={myFloor}
+            name={me?.id === snap.selfId ? t(lang, "you") : me?.name ?? ""}
+            hood={hoods.get(snap.selfId) ?? "cyan"}
+            imposter={snap.role.kind === "imposter"}
+            word={snap.role.word}
+            category={snap.role.category}
+          />
+          <p className="mt-2 text-center text-sm text-muted">{snap.seats.filter((s) => s.ready).length}/{snap.seats.length} {t(lang, "ready")}</p>
           <Btn disabled={!roleReady || iAmReady} onClick={props.onReady}>{iAmReady ? t(lang, "readyBang") : t(lang, "ready")}</Btn>
           {snap.isHost && <Btn tone="surface" onClick={props.onForce}>{t(lang, "forceDiscuss")}</Btn>}
-        </>
+        </div>
       )}
 
       {snap.phase === "discuss" && (
@@ -1014,7 +1006,7 @@ function OnlineScreen(props: {
             const on = props.picks.includes(seat.id);
             return (
               <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-11 items-center gap-3 rounded-card border px-3 ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
-                <AlienFace src={faces.get(seat.id) ?? ""} className="size-9 rounded-full" />
+                <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-9 w-6" />
                 {self ? t(lang, "you") : seat.name}
               </button>
             );
@@ -1039,6 +1031,7 @@ function OnlineScreen(props: {
           rows={snap.results.tally}
           accused={snap.results.accused}
           faces={faces}
+          compact
           onAgain={snap.isHost ? props.onAgain : undefined}
         />
       )}
@@ -1062,6 +1055,7 @@ function ResultBlock({
   rows,
   accused,
   faces,
+  compact = false,
   onAgain,
 }: {
   lang: Lang;
@@ -1069,16 +1063,17 @@ function ResultBlock({
   inconclusive: boolean;
   word: string | null;
   category: string;
-  players: { name: string; hood: HoodId }[];
+  players: { name: string; hood: HoodId; id?: string }[];
   imposters: string[];
   rows: { id: string; name: string; votes: number }[];
   accused: string[];
   faces: Map<string, string>;
+  compact?: boolean;
   onAgain?: () => void;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <h2 className={`text-center text-3xl font-extrabold ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <h2 className={`shrink-0 text-center font-extrabold ${compact ? "text-xl" : "text-3xl"} ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
       <RevealLift
         players={players}
         imposters={imposters}
@@ -1086,9 +1081,10 @@ function ResultBlock({
         category={category}
         wordLabel={t(lang, "theWord")}
         mark={t(lang, "imposter")}
+        compact={compact}
       >
-        {inconclusive && <p className="mb-3 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
-        {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
+        {inconclusive && <p className="mb-2 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
+        {!compact && rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
         {onAgain && <Btn onClick={onAgain}>{t(lang, "playAgain")}</Btn>}
       </RevealLift>
     </div>

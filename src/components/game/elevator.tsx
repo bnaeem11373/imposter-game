@@ -103,6 +103,7 @@ export function RevealLift({
   category,
   wordLabel,
   mark,
+  compact = false,
   children,
 }: {
   players: Rider[];
@@ -111,6 +112,7 @@ export function RevealLift({
   category: string;
   wordLabel: string;
   mark: string;
+  compact?: boolean;
   children?: ReactNode;
 }) {
   const [floor, setFloor] = useState(1);
@@ -132,7 +134,7 @@ export function RevealLift({
   }, []);
 
   return (
-    <section className={`lift flex min-h-0 flex-1 flex-col ${open ? "lift-open lift-reveal" : "lift-climb"}`}>
+    <section className={`lift flex min-h-0 flex-col ${compact ? "lift-compact" : "flex-1"} ${open ? "lift-open lift-reveal" : "lift-climb"}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>
@@ -163,12 +165,75 @@ export function RevealLift({
       </div>
       {open ? (
         <div className="mt-3 text-center">
-          <div className="role-flip rounded-card border border-danger bg-surface px-4 py-4">
+          <div className={`role-flip rounded-card border border-danger bg-surface text-center ${compact ? "px-3 py-2" : "px-4 py-4"}`}>
             <p className="track-label text-xs text-muted">{wordLabel}</p>
             <p dir="auto" className="secret-word mt-1">{word}</p>
             <p className="mt-2 text-sm text-primary">{category}</p>
           </div>
           {children ? <div className="mt-3">{children}</div> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function RoleLift({
+  lang,
+  floor,
+  name,
+  hood,
+  imposter,
+  word,
+  category,
+}: {
+  lang: Lang;
+  floor: number;
+  name: string;
+  hood: HoodId;
+  imposter: boolean;
+  word: string | null;
+  category: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const paint = hoodOf(hood);
+  useEffect(() => {
+    setOpen(false);
+    const id = setTimeout(() => setOpen(true), 800);
+    return () => clearTimeout(id);
+  }, [floor]);
+
+  return (
+    <section className={`lift lift-compact ${open ? "lift-open lift-reveal" : ""}`}>
+      <div className="lift-readout" dir="ltr">
+        <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
+        <span className="lift-floor-label">FL</span>
+      </div>
+      <div className="lift-car mt-1">
+        <div className="lift-hall" />
+        <div className="lift-shaft" />
+        <div className="lift-lamp" />
+        <div className="lift-crew">
+          <div className="lift-person">
+            <span className={open ? "hood-step" : "hood-bob"}>
+              <Hoodie color={paint.hex} eye={paint.eye} />
+            </span>
+            <span dir="auto" className="lift-name">{name}</span>
+          </div>
+        </div>
+        <span className="lift-door lift-door-l" />
+        <span className="lift-door lift-door-r" />
+        <span className="lift-frame" />
+      </div>
+      {open ? (
+        <div className="role-flip mt-2 text-center">
+          {imposter ? (
+            <p dir="auto" className="secret-word text-danger">{lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")}</p>
+          ) : word ? (
+            <p dir="auto" className="secret-word">{word}</p>
+          ) : (
+            <p className="text-sm text-muted">{t(lang, "receiving")}</p>
+          )}
+          <p className="text-xs text-muted">{imposter ? `${t(lang, "categoryLabel")}: ${category}` : category}</p>
         </div>
       ) : null}
     </section>
