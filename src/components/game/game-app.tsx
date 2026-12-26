@@ -121,11 +121,13 @@ function Btn({
   onClick,
   disabled,
   tone = "primary",
+  compact = false,
 }: {
   children: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   tone?: "primary" | "ghost" | "surface" | "danger";
+  compact?: boolean;
 }) {
   const tones = {
     primary: "bg-primary text-bg",
@@ -134,7 +136,7 @@ function Btn({
     danger: "bg-danger text-bg",
   };
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-14 w-full rounded-card px-4 text-lg font-semibold transition active:scale-95 disabled:opacity-40 ${tones[tone]}`}>
+    <button type="button" disabled={disabled} onClick={onClick} className={`${compact ? "min-h-11 text-base" : "min-h-12 text-base"} w-full rounded-card px-3 font-semibold transition active:scale-95 disabled:opacity-40 ${tones[tone]}`}>
       {children}
     </button>
   );
@@ -238,12 +240,12 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat
   }), []);
   const show = Boolean(seat.stream) && seat.cam;
   return (
-    <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-16" : "aspect-square"}`} style={{ animationDelay: `${delay * 60}ms` }}>
+    <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-12" : "aspect-square"}`} style={{ animationDelay: `${delay * 60}ms` }}>
       <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
       <audio ref={audioRef} autoPlay playsInline />
       {!show && (
         <span className="flex size-full items-end justify-center bg-[#05080e] pb-3">
-          <Hoodie color={paint.hex} eye={paint.eye} className={compact ? "h-14" : "h-[78%]"} />
+          <Hoodie color={paint.hex} eye={paint.eye} className={compact ? "h-10" : "h-[78%]"} />
         </span>
       )}
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
@@ -330,28 +332,31 @@ export function GameApp() {
     const shell = () => document.querySelector("main");
     let frozen = 0;
     let keyboard = false;
-    root.style.setProperty("--app-h", `${window.innerHeight}px`);
-    const resist = () => {
+    const fit = () => {
       const vv = window.visualViewport;
-      if (!vv) return;
-      const open = vv.height < window.innerHeight - 80;
+      const full = window.innerHeight;
+      const view = vv?.height ?? full;
+      const open = view < full - 80;
       const main = shell();
       if (open && !keyboard) {
         keyboard = true;
         frozen = main instanceof HTMLElement ? main.scrollTop : 0;
       } else if (!open) {
         keyboard = false;
+        root.style.setProperty("--app-h", `${Math.round(view)}px`);
       }
-      root.style.setProperty("--vv-top", `${vv.offsetTop}px`);
+      root.style.setProperty("--vv-top", `${vv?.offsetTop ?? 0}px`);
       window.scrollTo(0, 0);
       if (open && main instanceof HTMLElement) main.scrollTop = frozen;
     };
-    resist();
-    window.visualViewport?.addEventListener("resize", resist);
-    window.visualViewport?.addEventListener("scroll", resist);
+    fit();
+    window.visualViewport?.addEventListener("resize", fit);
+    window.visualViewport?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
     return () => {
-      window.visualViewport?.removeEventListener("resize", resist);
-      window.visualViewport?.removeEventListener("scroll", resist);
+      window.visualViewport?.removeEventListener("resize", fit);
+      window.visualViewport?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
     };
   }, []);
 
@@ -519,7 +524,7 @@ export function GameApp() {
   );
 
   return (
-    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-x-hidden overflow-y-auto px-6 pt-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {splash && (
         <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
           <span className="splash-stage">
@@ -547,20 +552,20 @@ export function GameApp() {
       )}
 
       {!local && !(snap && snap.status !== "error") && (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <header className="mb-2 pe-14">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <header className="mb-2 shrink-0 pe-12">
             <h1 dir="ltr" className="text-3xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
-          <div className="mb-2 grid grid-cols-2 gap-2">
+          <div className="mb-2 grid shrink-0 grid-cols-2 gap-2">
             <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
             <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
           </div>
 
           {mode === "local" ? (
-            <section className="flex flex-col gap-2">
-              <p className={`text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div className="flex flex-col gap-1">
+            <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+              <p className={`shrink-0 text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
+              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
                 {players.map((player) => (
                   <div key={player.name} className="flex items-center gap-1.5">
                     <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>
@@ -602,7 +607,7 @@ export function GameApp() {
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
             </section>
           ) : (
-            <section className="flex flex-col gap-4 py-2">
+            <section className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden">
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
               {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
               <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
@@ -616,7 +621,7 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="flex flex-col gap-2 pt-2">
+          <div className="flex shrink-0 flex-col gap-2 pt-2">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
             {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
@@ -725,7 +730,7 @@ export function GameApp() {
       )}
 
       {!splash && (
-        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(1.75rem,calc(env(safe-area-inset-top)+1.25rem))] end-6 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
+        <button type="button" aria-label={t(lang, "settings")} className="fixed top-[max(0.75rem,env(safe-area-inset-top))] end-4 z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setSettingsOpen(true)}>
           <Settings className="size-4" />
         </button>
       )}
@@ -934,15 +939,14 @@ function OnlineScreen(props: {
   const myFloor = Math.max(1, snap.seats.findIndex((seat) => seat.id === snap.selfId) + 1);
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between gap-2 pe-14">
+    <section className={`flex min-h-0 flex-1 flex-col overflow-hidden ${tight ? "gap-1" : "gap-2"}`}>
+      <div className="flex shrink-0 items-center justify-between gap-2 pe-12">
         <div className="min-w-0">
-          <p className="text-xs text-muted">{t(lang, "roomCode")}</p>
-          <p dir="ltr" className={`truncate font-extrabold tracking-[0.18em] text-primary ${tight ? "text-2xl" : "text-3xl"}`}>{snap.code || "······"}</p>
+          <p className="text-xs leading-tight text-muted">{t(lang, "roomCode")}</p>
+          <p dir="ltr" className={`truncate font-extrabold tracking-[0.18em] text-primary ${tight ? "text-xl" : "text-2xl"}`}>{snap.code || "······"}</p>
         </div>
-        <button type="button" onClick={props.onCopy} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-card border border-line px-3 text-sm text-primary">
+        <button type="button" aria-label={props.copied ? t(lang, "copied") : t(lang, "copy")} onClick={props.onCopy} className="grid size-11 shrink-0 place-items-center rounded-card border border-line text-primary">
           {props.copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-          {props.copied ? t(lang, "copied") : t(lang, "copy")}
         </button>
       </div>
 
@@ -959,18 +963,18 @@ function OnlineScreen(props: {
         ))}
       </div>
 
-      <div className="grid shrink-0 grid-cols-3 gap-2">
-        <button type="button" onClick={props.onMic} className={`flex flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${tight ? "min-h-11" : "min-h-16"} ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
-          {snap.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
-          {snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}
+      <div className="grid shrink-0 grid-cols-3 gap-1">
+        <button type="button" onClick={props.onMic} className={`flex h-10 min-h-0 items-center justify-center gap-1 overflow-hidden rounded-card px-1 text-center text-[11px] font-semibold leading-tight ${snap.micOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+          {snap.micOn ? <Mic className="size-4 shrink-0" /> : <MicOff className="size-4 shrink-0" />}
+          <span className="truncate">{snap.micOn ? t(lang, "micOn") : t(lang, "micOff")}</span>
         </button>
-        <button type="button" onClick={props.onCam} className={`flex flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-center text-xs font-semibold leading-normal ${tight ? "min-h-11" : "min-h-16"} ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
-          {snap.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
-          {snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}
+        <button type="button" onClick={props.onCam} className={`flex h-10 min-h-0 items-center justify-center gap-1 overflow-hidden rounded-card px-1 text-center text-[11px] font-semibold leading-tight ${snap.camOn ? "bg-primary text-bg" : "border border-line text-muted"}`}>
+          {snap.camOn ? <Video className="size-4 shrink-0" /> : <VideoOff className="size-4 shrink-0" />}
+          <span className="truncate">{snap.camOn ? t(lang, "camOn") : t(lang, "camOff")}</span>
         </button>
-        <button type="button" onClick={props.onLeave} className={`flex flex-col items-center justify-center gap-1 rounded-card border border-line px-1 py-2 text-center text-xs text-fg ${tight ? "min-h-11" : "min-h-16"}`}>
-          <LogOut className="size-4" />
-          {t(lang, "leave")}
+        <button type="button" onClick={props.onLeave} className="flex h-10 min-h-0 items-center justify-center gap-1 overflow-hidden rounded-card border border-line px-1 text-center text-[11px] leading-tight text-fg">
+          <LogOut className="size-4 shrink-0" />
+          <span className="truncate">{t(lang, "leave")}</span>
         </button>
       </div>
 
@@ -1029,24 +1033,22 @@ function OnlineScreen(props: {
       )}
 
       {snap.phase === "vote" && !snap.myVote && (
-        <div key="vote" className="stage-in flex min-h-0 flex-1 flex-col gap-1.5">
-          <h2 className="shrink-0 text-center text-lg font-bold text-primary">{t(lang, "who")}</h2>
-          <p className="shrink-0 text-center text-xs text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
-          <div className="flex min-h-0 flex-1 flex-col gap-1">
+        <div key="vote" className="stage-in flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+          <h2 className="shrink-0 truncate text-center text-base font-bold leading-tight text-primary">{t(lang, "who")}</h2>
+          <p className="shrink-0 text-center text-xs leading-tight text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
+          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
             {snap.seats.map((seat) => {
               const self = seat.id === snap.selfId;
               const on = props.picks.includes(seat.id);
               return (
-                <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-0 flex-1 items-center gap-2 rounded-card border px-3 ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
-                  <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-7 w-5 shrink-0" />
+                <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-card border px-2 leading-tight ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
+                  <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-6 w-4 shrink-0" />
                   <span dir="auto" className="truncate">{self ? t(lang, "you") : seat.name}</span>
                 </button>
               );
             })}
           </div>
-          <div className="shrink-0">
-            <Btn disabled={props.picks.length !== snap.k} onClick={props.onVote}>{t(lang, "vote")}</Btn>
-          </div>
+          <Btn compact disabled={props.picks.length !== snap.k} onClick={props.onVote}>{t(lang, "vote")}</Btn>
         </div>
       )}
 

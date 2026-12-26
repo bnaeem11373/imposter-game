@@ -596,11 +596,13 @@ html[lang="ar"] .look-kicker {
   overflow: auto;
 }
 
-html[lang="ur"] :is(h1, h2, .text-3xl, .text-5xl, .text-6xl, .secret-word, .reveal-title):not([dir="ltr"]):not(.clock),
-html[lang="ar"] :is(h1, h2, .text-3xl, .text-5xl, .text-6xl, .secret-word, .reveal-title):not([dir="ltr"]):not(.clock) {
-  letter-spacing: 0;
-  line-height: 2.25;
-  font-weight: 700;
+html[lang="ur"] .app-shell,
+html[lang="ar"] .app-shell {
+  line-height: 1.35;
+}
+html[lang="ur"] .app-shell :is(h1, h2, p, button, span):not(.secret-word):not(.clock),
+html[lang="ar"] .app-shell :is(h1, h2, p, button, span):not(.secret-word):not(.clock) {
+  line-height: 1.35;
 }
 html[lang="ur"] .stage-in,
 html[lang="ar"] .stage-in,
