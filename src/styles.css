@@ -798,7 +798,13 @@ html[lang="ar"] .text-xl {
 .lift-crowd .lift-tag { font-size: 0.48rem; letter-spacing: 0; }
 .lift-person.hood-star { z-index: 5; overflow: visible; }
 .hood-guilty svg {
-  filter: drop-shadow(0 0 8px #ff4d6a) drop-shadow(0 0 18px #ff3355);
+  filter: drop-shadow(0 0 6px #ff4d6a) drop-shadow(0 0 14px #ff3355);
+}
+.hood-down svg {
+  filter: drop-shadow(0 0 1.5px #f7fbff) drop-shadow(0 0 2px #f7fbff);
+}
+.hood-down.hood-guilty svg {
+  filter: drop-shadow(0 0 1.5px #f7fbff) drop-shadow(0 0 8px #ff4d6a) drop-shadow(0 0 16px #ff3355);
 }
 .lift-open .hood-guilty.hood-step svg {
   width: 124%;
@@ -828,31 +834,30 @@ html[lang="ar"] .text-xl {
   transform-origin: 50% 100%;
 }
 .lift-person:has(.hood-step) { z-index: 3; }
+.lift-person:has(.hood-down) { overflow: visible; }
 .hood-down {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.15;
-  overflow: hidden;
+  height: 2.7rem;
+  overflow: visible;
 }
 .hood-down svg {
   position: absolute;
-  bottom: 0;
+  top: 50%;
   left: 50%;
-  width: 48%;
+  width: 50%;
   height: auto;
   max-height: none;
-  transform-origin: 50% 100%;
+  transform-origin: center;
   animation: hood-drop 0.65s cubic-bezier(0.2, 0.75, 0.2, 1) forwards;
 }
 @keyframes hood-drop {
-  from { transform: translateX(-50%) rotate(0deg); }
-  to { transform: translateX(-50%) rotate(90deg); }
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(90deg); }
 }
 .lift-tag {
-  position: absolute;
-  right: 0;
-  bottom: 1.05rem;
-  left: 0;
+  position: static;
+  display: block;
   margin: 0;
   color: var(--color-danger);
   font-size: 0.62rem;
