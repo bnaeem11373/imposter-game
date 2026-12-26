@@ -667,6 +667,7 @@ html[lang="ar"] .text-xl {
   line-height: 1.9;
 }
 
+.lift-floor-gap { padding-bottom: 8vh; }
 .lift-readout {
   display: flex;
   align-items: baseline;
@@ -754,27 +755,38 @@ html[lang="ar"] .text-xl {
   50% { opacity: 0.35; }
 }
 .lift-crew {
-  top: 22px;
-  left: 7%;
-  right: 7%;
-  bottom: 8px;
+  top: auto;
+  left: 5%;
+  right: 5%;
+  bottom: 10px;
   display: flex;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.15rem;
+}
+.lift-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
   align-items: flex-end;
   justify-content: center;
-  height: auto;
 }
+.lift-row + .lift-row { z-index: 2; }
 .lift-person {
   position: relative;
   z-index: 2;
   display: flex;
-  height: 100%;
+  height: auto;
   min-width: 0;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   max-width: 5.4rem;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
   background: transparent;
   padding: 0;
@@ -806,11 +818,21 @@ html[lang="ar"] .text-xl {
 }
 .lift-person:has(.hood-step) { z-index: 3; }
 .hood-down {
-  transform-origin: 50% 100%;
-  animation: hood-drop 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  width: 100%;
+  height: auto;
+}
+.hood-down svg {
+  position: relative;
+  left: auto;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  transform-origin: 50% 96%;
+  animation: hood-drop 0.7s cubic-bezier(0.2, 0.75, 0.2, 1) forwards;
 }
 @keyframes hood-drop {
-  to { transform: rotate(78deg) scale(0.62); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(68deg); }
 }
 .lift-tag {
   position: absolute;

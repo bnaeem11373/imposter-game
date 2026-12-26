@@ -2,8 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { t, type Lang } from "@/game/i18n";
 import { hoodOf, type HoodId } from "@/game/hoodies";
 import { Hoodie } from "@/components/game/hoodie";
+import { playArrive, playReveal, playRide } from "@/game/ambience";
 
 type Rider = { name: string; hood: HoodId; id?: string };
+
+function rowsOf<T>(people: T[]) {
+  if (people.length <= 4) return [people];
+  return [people.slice(4), people.slice(0, 4)];
+}
 
 export function Elevator({
   lang,
@@ -32,9 +38,15 @@ export function Elevator({
   const riding = players.filter((player) => !gone.has(player.name));
   const floor = String(Math.max(1, players.length - seen.length)).padStart(2, "0");
   const pose = phase === "ride" ? "lift-ride" : seen.length === 0 && phase === "pass" ? "lift-arrive" : "lift-open";
+  const rows = rowsOf(riding);
+
+  useEffect(() => {
+    if (phase === "ride") playRide();
+    else if (phase === "pass" && seen.length === 0) playArrive();
+  }, [phase, seen.length]);
 
   return (
-    <section className={`lift flex min-h-0 flex-1 flex-col ${pose}`}>
+    <section className={`lift lift-floor-gap flex min-h-0 flex-1 flex-col ${pose}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{floor}</span>
         <span className="lift-floor-label">FL</span>
@@ -44,26 +56,30 @@ export function Elevator({
         <div className="lift-hall" />
         <div className="lift-shaft" />
         <div className="lift-lamp" />
-        <div className="lift-crew">
-          {riding.map((player) => {
-            const hood = hoodOf(player.hood);
-            const off = phase === "seen" && player.name === active;
-            const waiting = phase !== "pass";
-            return (
-              <button
-                key={player.name}
-                type="button"
-                disabled={waiting}
-                onClick={() => onPick(player.name)}
-                className={`lift-person ${off ? "hood-out" : ""} ${waiting && !off ? "hood-wait" : ""}`}
-              >
-                <span className="hood-bob">
-                  <Hoodie color={hood.hex} eye={hood.eye} />
-                </span>
-                <span dir="auto" className="lift-name">{player.name}</span>
-              </button>
-            );
-          })}
+        <div className={`lift-crew ${riding.length > 4 ? "lift-stacked" : ""}`}>
+          {rows.map((row, rowIndex) => (
+            <div key={rowIndex} className="lift-row">
+              {row.map((player) => {
+                const hood = hoodOf(player.hood);
+                const off = phase === "seen" && player.name === active;
+                const waiting = phase !== "pass";
+                return (
+                  <button
+                    key={player.name}
+                    type="button"
+                    disabled={waiting}
+                    onClick={() => onPick(player.name)}
+                    className={`lift-person ${off ? "hood-out" : ""} ${waiting && !off ? "hood-wait" : ""}`}
+                  >
+                    <span className="hood-bob">
+                      <Hoodie color={hood.hex} eye={hood.eye} />
+                    </span>
+                    <span dir="auto" className="lift-name">{player.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <span className="lift-door lift-door-l" />
         <span className="lift-door lift-door-r" />
@@ -121,14 +137,20 @@ export function RevealLift({
   const guilty = new Set(imposters.map((item) => item.trim().toLocaleLowerCase()));
 
   useEffect(() => {
+    playRide();
     const start = performance.now();
     let frame = 0;
+    let revealed = false;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / 3000);
       const next = Math.min(13, 1 + Math.floor(t * 12));
       setFloor((cur) => (cur === next ? cur : next));
       if (t < 1) frame = requestAnimationFrame(tick);
-      else setOpen(true);
+      else if (!revealed) {
+        revealed = true;
+        setOpen(true);
+        playReveal();
+      }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -140,26 +162,30 @@ export function RevealLift({
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>
       </div>
-      <div className={`lift-car mt-2 min-h-0 flex-1 ${players.length >= 6 ? "lift-crowd" : ""}`}>
+      <div className="lift-car mt-2 min-h-0 flex-1">
         <div className="lift-hall" />
         <div className="lift-shaft" />
         <div className="lift-lamp" />
-        <div className="lift-crew">
-          {players.map((player, index) => {
-            const hood = hoodOf(player.hood);
-            const keys = [player.id, player.name].filter((item): item is string => !!item).map((item) => item.trim().toLocaleLowerCase());
-            const imp = keys.some((key) => guilty.has(key));
-            const alive = crewWins ? !imp : imp;
-            return (
-              <div key={`${player.id ?? player.name}-${index}`} className="lift-person">
-                <span className={open ? (alive ? "hood-step" : "hood-down") : "hood-bob"}>
-                  <Hoodie color={hood.hex} eye={hood.eye} out={open && !alive} />
-                </span>
-                <span dir="auto" className="lift-name">{player.name}</span>
-                {open && imp ? <span className="lift-tag">{mark}</span> : null}
-              </div>
-            );
-          })}
+        <div className={`lift-crew ${players.length > 4 ? "lift-stacked" : ""}`}>
+          {rowsOf(players).map((row, rowIndex) => (
+            <div key={rowIndex} className="lift-row">
+              {row.map((player, index) => {
+                const hood = hoodOf(player.hood);
+                const keys = [player.id, player.name].filter((item): item is string => !!item).map((item) => item.trim().toLocaleLowerCase());
+                const imp = keys.some((key) => guilty.has(key));
+                const alive = crewWins ? !imp : imp;
+                return (
+                  <div key={`${player.id ?? player.name}-${index}`} className="lift-person">
+                    <span className={open ? (alive ? "hood-step" : "hood-down") : "hood-bob"}>
+                      <Hoodie color={hood.hex} eye={hood.eye} out={open && !alive} />
+                    </span>
+                    <span dir="auto" className="lift-name">{player.name}</span>
+                    {open && imp ? <span className="lift-tag">{mark}</span> : null}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <span className="lift-door lift-door-l" />
         <span className="lift-door lift-door-r" />
@@ -199,8 +225,12 @@ export function RoleLift({
   const [open, setOpen] = useState(false);
   const paint = hoodOf(hood);
   useEffect(() => {
+    playRide();
     setOpen(false);
-    const id = setTimeout(() => setOpen(true), 800);
+    const id = setTimeout(() => {
+      setOpen(true);
+      playReveal();
+    }, 800);
     return () => clearTimeout(id);
   }, [floor]);
 
@@ -215,11 +245,13 @@ export function RoleLift({
         <div className="lift-shaft" />
         <div className="lift-lamp" />
         <div className="lift-crew">
-          <div className="lift-person">
-            <span className={open ? "hood-step" : "hood-bob"}>
-              <Hoodie color={paint.hex} eye={paint.eye} />
-            </span>
-            <span dir="auto" className="lift-name">{name}</span>
+          <div className="lift-row">
+            <div className="lift-person">
+              <span className={open ? "hood-step" : "hood-bob"}>
+                <Hoodie color={paint.hex} eye={paint.eye} />
+              </span>
+              <span dir="auto" className="lift-name">{name}</span>
+            </div>
           </div>
         </div>
         <span className="lift-door lift-door-l" />
