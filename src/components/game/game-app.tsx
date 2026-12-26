@@ -277,7 +277,6 @@ export function GameApp() {
   const [mode, setMode] = useState<"local" | "online">("local");
   const [players, setPlayers] = useState<Crew[]>([]);
   const [draft, setDraft] = useState("");
-  const [hood, setHood] = useState<HoodId | null>(null);
   const [k, setK] = useState<1 | 2>(1);
   const [seconds, setSeconds] = useState(120);
   const [cats, setCats] = useState<string[]>(() => Object.keys(WORDS.en));
@@ -437,12 +436,19 @@ export function GameApp() {
 
   function addPlayer() {
     const next = cleanName(draft);
-    if (!next || !hood || players.length >= LOCAL_MAX) return;
+    if (!next || players.length >= LOCAL_MAX) return;
     if (players.some((player) => player.name.toLocaleLowerCase() === next.toLocaleLowerCase())) return;
-    if (players.some((player) => player.hood === hood)) return;
+    const hood = HOODS.find((paint) => !players.some((player) => player.hood === paint.id))?.id;
+    if (!hood) return;
     setPlayers((list) => [...list, { name: next, hood }]);
     setDraft("");
-    setHood(null);
+  }
+
+  function recolor(name: string, hood: HoodId) {
+    setPlayers((list) => {
+      if (list.some((player) => player.name !== name && player.hood === hood)) return list;
+      return list.map((player) => (player.name === name ? { ...player, hood } : player));
+    });
   }
 
   function startLocal() {
@@ -489,15 +495,15 @@ export function GameApp() {
 
   const settings = (
     <div className="grid grid-cols-3 gap-2">
-      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
+      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
         <span className="block text-lg font-bold">{k}</span>
         <span className="text-xs text-muted">{imposterLabel(lang, k)}</span>
       </button>
-      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setCatOpen(true)}>
+      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setCatOpen(true)}>
         <span className="block text-sm font-semibold">{t(lang, "categories")}</span>
         <span className="text-xs text-muted">{cats.length}</span>
       </button>
-      <button type="button" className="min-h-20 rounded-card border border-line bg-surface px-2 py-2 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
+      <button type="button" className="min-h-14 rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setSeconds((s) => (s === 120 ? 180 : s === 180 ? 60 : 120))}>
         <span className="block text-lg font-bold">{clock(seconds * 1000)}</span>
         <span className="text-xs text-muted">{t(lang, "discuss")}</span>
       </button>
@@ -534,66 +540,57 @@ export function GameApp() {
 
       {!local && !(snap && snap.status !== "error") && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <header className="mb-3 pe-14">
-            <h1 dir="ltr" className="text-4xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
+          <header className="mb-2 pe-14">
+            <h1 dir="ltr" className="text-3xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
-          <div className="mb-3 grid grid-cols-2 gap-2">
-            <button type="button" className={`min-h-14 rounded-card text-lg font-semibold ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
-            <button type="button" className={`min-h-14 rounded-card text-lg font-semibold ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
+          <div className="mb-2 grid grid-cols-2 gap-2">
+            <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
+            <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
           </div>
 
           {mode === "local" ? (
-            <section className="flex flex-col gap-4 py-2">
+            <section className="flex flex-col gap-2">
               <p className={`text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div className="flex flex-wrap gap-2">
-                {players.map((player) => {
-                  const paint = HOODS.find((item) => item.id === player.hood) ?? HOODS[0];
-                  return (
-                    <span key={player.name} className="chip-in flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
-                      <Hoodie color={paint.hex} eye={paint.eye} className="h-9 w-6" />
-                      <span dir="auto">{player.name}</span>
-                      <button type="button" aria-label={t(lang, "remove")} className="grid size-9 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p.name !== player.name))}>
-                        <X className="size-4" />
-                      </button>
+              <div className="flex flex-col gap-1">
+                {players.map((player) => (
+                  <div key={player.name} className="flex items-center gap-1.5">
+                    <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>
+                    <span className="flex shrink-0 gap-1">
+                      {HOODS.map((paint) => {
+                        const mine = player.hood === paint.id;
+                        const taken = players.some((other) => other.name !== player.name && other.hood === paint.id);
+                        return (
+                          <button
+                            key={paint.id}
+                            type="button"
+                            disabled={taken}
+                            aria-pressed={mine}
+                            aria-label={paint.id}
+                            onClick={() => recolor(player.name, paint.id)}
+                            className={`size-[18px] rounded-full disabled:opacity-20 ${mine ? "ring-2 ring-fg ring-offset-1 ring-offset-bg" : ""}`}
+                            style={{ background: paint.hex }}
+                          />
+                        );
+                      })}
                     </span>
-                  );
-                })}
+                    <button type="button" aria-label={t(lang, "remove")} className="grid size-8 shrink-0 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p.name !== player.name))}>
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                ))}
               </div>
               {players.length >= LOCAL_MAX ? (
                 <p className="text-center text-sm text-muted">{t(lang, "maxSix")}</p>
               ) : (
-                <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
-                  <p className="text-sm text-muted">{t(lang, "pickHood")}</p>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {HOODS.map((paint) => {
-                      const taken = players.some((player) => player.hood === paint.id);
-                      const on = hood === paint.id;
-                      return (
-                        <button
-                          key={paint.id}
-                          type="button"
-                          disabled={taken}
-                          aria-pressed={on}
-                          aria-label={paint.id}
-                          onClick={() => setHood(paint.id)}
-                          className={`grid h-16 place-items-center rounded-card border bg-bg ${on ? "border-primary" : "border-line"} disabled:opacity-30`}
-                          style={on ? { boxShadow: `0 0 12px ${paint.hex}` } : undefined}
-                        >
-                          <Hoodie color={paint.hex} eye={paint.eye} className="h-14" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex gap-2">
-                    <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
-                    <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
-                    <button type="submit" aria-label={t(lang, "addPlayer")} disabled={!hood || !draft.trim()} className="grid size-11 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><Plus /></button>
-                  </div>
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
+                  <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
+                  <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+                  <button type="submit" aria-label={t(lang, "addPlayer")} disabled={!draft.trim()} className="grid size-11 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><Plus /></button>
                 </form>
               )}
               {settings}
-              {!readyLocal && <p className="text-center text-sm text-muted">{Object.keys(map).length === 0 ? t(lang, "pickCategory") : t(lang, "needPlayers", { n: min })}</p>}
+              {!readyLocal && <p className="text-center text-xs text-muted">{Object.keys(map).length === 0 ? t(lang, "pickCategory") : t(lang, "needPlayers", { n: min })}</p>}
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
             </section>
           ) : (
@@ -611,7 +608,7 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="mt-auto flex flex-col gap-2 pt-4">
+          <div className="flex flex-col gap-2 pt-2">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
             {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
