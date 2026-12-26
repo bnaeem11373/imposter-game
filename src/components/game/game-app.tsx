@@ -9,7 +9,7 @@ import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-r
 import { Hoodie } from "@/components/game/hoodie";
 import { Elevator, RevealLift } from "@/components/game/elevator";
 
-type Step = "pass" | "seen" | "ride" | "cover" | "table" | "discuss" | "reveal";
+type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "reveal";
 type Crew = { name: string; hood: HoodId };
 
 type LocalRound = {
@@ -829,8 +829,19 @@ function LocalScreen({
   if (round.step === "table") {
     return (
       <GhostCall lang={lang} name={round.first} hood={speaker?.hood ?? "cyan"}>
-        <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
+        <Btn onClick={() => patch({ step: "ready" })}>{t(lang, "next")}</Btn>
       </GhostCall>
+    );
+  }
+
+  if (round.step === "ready") {
+    return (
+      <section key="ready" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        {speakerPaint ? <Hoodie color={speakerPaint.hex} eye={speakerPaint.eye} className="h-40" /> : null}
+        <p dir="auto" className="text-4xl font-extrabold">{round.first}</p>
+        <p className="text-sm text-muted">{t(lang, "speaksFirst")}</p>
+        <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
+      </section>
     );
   }
 
