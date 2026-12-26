@@ -23,9 +23,9 @@ export function Hoodie({ color, eye, out = false, className }: { color: string; 
       <path d="M32 118c6-30 16-46 28-48 12 2 22 18 28 48-10-10-22-14-28-14s-18 4-28 14z" fill={ink} />
       <ellipse cx="60" cy="90" rx="13" ry="15" fill="#020308" />
       {out ? (
-        <g stroke="#ff4d6a" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M48 84l7 7M55 84l-7 7" />
-          <path d="M62 84l7 7M69 84l-7 7" />
+        <g stroke="#ff4d6a" strokeWidth="3.4" strokeLinecap="round">
+          <path d="M44 78l16 18M60 78l-16 18" />
+          <path d="M60 78l16 18M76 78l-16 18" />
         </g>
       ) : (
         <>

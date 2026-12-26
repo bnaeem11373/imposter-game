@@ -99,6 +99,7 @@ export function Elevator({
 export function RevealLift({
   players,
   imposters,
+  crewWins,
   word,
   category,
   wordLabel,
@@ -108,6 +109,7 @@ export function RevealLift({
 }: {
   players: Rider[];
   imposters: string[];
+  crewWins: boolean;
   word: string;
   category: string;
   wordLabel: string;
@@ -139,7 +141,7 @@ export function RevealLift({
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>
       </div>
-      <div className="lift-car mt-2 min-h-0 flex-1">
+      <div className={`lift-car mt-2 min-h-0 flex-1 ${players.length >= 6 ? "lift-crowd" : ""}`}>
         <div className="lift-hall" />
         <div className="lift-shaft" />
         <div className="lift-lamp" />
@@ -148,10 +150,11 @@ export function RevealLift({
             const hood = hoodOf(player.hood);
             const keys = [player.id, player.name].filter((item): item is string => !!item).map((item) => item.trim().toLocaleLowerCase());
             const imp = keys.some((key) => guilty.has(key));
+            const alive = crewWins ? !imp : imp;
             return (
-              <div key={`${player.id ?? player.name}-${index}`} className={`lift-person ${open ? (imp ? "hood-guilty" : "hood-crew") : ""}`}>
-                <span className={open && imp ? "hood-step" : "hood-bob"}>
-                  <Hoodie color={hood.hex} eye={hood.eye} />
+              <div key={`${player.id ?? player.name}-${index}`} className="lift-person">
+                <span className={open ? (alive ? "hood-step" : "hood-down") : "hood-bob"}>
+                  <Hoodie color={hood.hex} eye={hood.eye} out={open && !alive} />
                 </span>
                 <span dir="auto" className="lift-name">{player.name}</span>
                 {open && imp ? <span className="lift-tag">{mark}</span> : null}
@@ -165,7 +168,7 @@ export function RevealLift({
       </div>
       {open ? (
         <div className="mt-3 text-center">
-          <div className={`role-flip rounded-card border border-danger bg-surface text-center ${compact ? "px-3 py-2" : "px-4 py-4"}`}>
+          <div className={`role-flip rounded-card border bg-surface text-center ${crewWins ? "border-good" : "border-danger"} ${compact ? "px-3 py-2" : "px-4 py-4"}`}>
             <p className="track-label text-xs text-muted">{wordLabel}</p>
             <p dir="auto" className="secret-word mt-1">{word}</p>
             <p className="mt-2 text-sm text-primary">{category}</p>

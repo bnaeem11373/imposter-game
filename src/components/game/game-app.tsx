@@ -9,7 +9,7 @@ import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-r
 import { Hoodie } from "@/components/game/hoodie";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
 
-type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "reveal";
+type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "verdict" | "reveal";
 type Crew = { name: string; hood: HoodId };
 
 type LocalRound = {
@@ -23,6 +23,7 @@ type LocalRound = {
   k: 1 | 2;
   endsAt: number | null;
   first: string;
+  crewWon: boolean | null;
 };
 
 function loadSavedRoom(): { name: string; code: string; isHost: boolean; selfId: string } | null {
@@ -415,7 +416,7 @@ export function GameApp() {
     if (!discussEnds) return;
     const delay = Math.max(0, discussEnds - Date.now());
     const id = setTimeout(() => {
-      setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "reveal", endsAt: null } : cur));
+      setLocal((cur) => (cur && cur.step === "discuss" ? { ...cur, step: "verdict", endsAt: null } : cur));
     }, delay);
     return () => clearTimeout(id);
   }, [discussEnds]);
@@ -472,6 +473,7 @@ export function GameApp() {
       k,
       endsAt: null,
       first: "",
+      crewWon: null,
     });
   }
 
@@ -863,22 +865,36 @@ function LocalScreen({
         <h2 className="text-3xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
-        <Btn onClick={() => patch({ step: "reveal", endsAt: null })}>{t(lang, "revealNow")}</Btn>
+        <Btn onClick={() => patch({ step: "verdict", endsAt: null })}>{t(lang, "revealNow")}</Btn>
+      </section>
+    );
+  }
+
+  if (round.step === "verdict") {
+    return (
+      <section key="verdict" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        <p className="text-4xl font-extrabold">{t(lang, "whoWon")}</p>
+        <Btn onClick={() => patch({ step: "reveal", crewWon: true })}>{t(lang, "crewWins")}</Btn>
+        <Btn tone="danger" onClick={() => patch({ step: "reveal", crewWon: false })}>{t(lang, "imposterWins")}</Btn>
       </section>
     );
   }
 
   return (
-    <RevealLift
-      players={round.players}
-      imposters={round.imposters}
-      word={round.word}
-      category={round.category}
-      wordLabel={t(lang, "theWord")}
-      mark={t(lang, "imposter")}
-    >
-      <Btn onClick={onHome}>{t(lang, "playAgain")}</Btn>
-    </RevealLift>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <h2 className={`shrink-0 text-center text-3xl font-extrabold ${round.crewWon ? "text-good" : "text-danger"}`}>{round.crewWon ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
+      <RevealLift
+        players={round.players}
+        imposters={round.imposters}
+        crewWins={round.crewWon === true}
+        word={round.word}
+        category={round.category}
+        wordLabel={t(lang, "theWord")}
+        mark={t(lang, "imposter")}
+      >
+        <Btn onClick={onHome}>{t(lang, "playAgain")}</Btn>
+      </RevealLift>
+    </div>
   );
 }
 
@@ -1083,6 +1099,7 @@ function ResultBlock({
       <RevealLift
         players={players}
         imposters={imposters}
+        crewWins={crewWins}
         word={word ?? "—"}
         category={category}
         wordLabel={t(lang, "theWord")}
