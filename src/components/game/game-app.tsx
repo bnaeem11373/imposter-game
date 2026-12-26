@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, Check, Copy, Eye, EyeOff, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
+import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodies";
 import { setMusicVolume, setVoiceVolume, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
+import { Hoodie } from "@/components/game/hoodie";
+import { Elevator, RevealLift } from "@/components/game/elevator";
 
-type Step = "pass" | "seen" | "cover" | "table" | "discuss" | "reveal";
+type Step = "pass" | "seen" | "ride" | "cover" | "table" | "discuss" | "reveal";
+type Crew = { name: string; hood: HoodId };
 
 type LocalRound = {
   step: Step;
-  players: string[];
+  players: Crew[];
   index: number;
   seen: string[];
   category: string;
@@ -210,12 +214,9 @@ function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean })
   );
 }
 
-const quietIds = new Set<string>();
-
 function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self: boolean; youLabel: string; portrait: string; delay?: number }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [quiet, setQuiet] = useState(() => quietIds.has(seat.id));
   useEffect(() => {
     const video = videoRef.current;
     const audio = audioRef.current;
@@ -225,11 +226,10 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
     }
     if (audio) {
       audio.srcObject = self ? null : seat.stream;
-      audio.muted = !self && quiet;
       audio.volume = 1;
       if (seat.stream && !self) void audio.play().catch(() => {});
     }
-  }, [seat.stream, seat.cam, self, quiet]);
+  }, [seat.stream, seat.cam, self]);
   useEffect(() => watchVoice((level) => {
     if (audioRef.current) audioRef.current.volume = level;
   }), []);
@@ -242,23 +242,6 @@ function Tile({ seat, self, youLabel, portrait, delay = 0 }: { seat: Seat; self:
       <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
-      {!self && (
-        <button
-          type="button"
-          className="absolute bottom-1 right-1 z-10 grid size-7 place-items-center rounded-full bg-bg text-fg"
-          aria-pressed={quiet}
-          aria-label={quiet ? "Hear this player again" : "Mute this player on your phone"}
-          onClick={() => {
-            const next = !quiet;
-            if (next) quietIds.add(seat.id);
-            else quietIds.delete(seat.id);
-            setQuiet(next);
-            if (audioRef.current) audioRef.current.muted = next;
-          }}
-        >
-          {quiet ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
-        </button>
-      )}
       <VoiceMeter stream={seat.stream} on={seat.mic} />
     </div>
   );
@@ -292,8 +275,9 @@ export function GameApp() {
   const [splash, setSplash] = useState(true);
   const [splashOut, setSplashOut] = useState(false);
   const [mode, setMode] = useState<"local" | "online">("local");
-  const [players, setPlayers] = useState<string[]>([]);
+  const [players, setPlayers] = useState<Crew[]>([]);
   const [draft, setDraft] = useState("");
+  const [hood, setHood] = useState<HoodId | null>(null);
   const [k, setK] = useState<1 | 2>(1);
   const [seconds, setSeconds] = useState(120);
   const [cats, setCats] = useState<string[]>(() => Object.keys(WORDS.en));
@@ -433,7 +417,6 @@ export function GameApp() {
 
   const min = k + 2;
   const onlineMin = k + 1;
-  const faces = assignPortraits(players.map((player) => ({ key: player, name: player })));
   const map = wordMap(lang, cats);
   const readyLocal = players.length >= min && Object.keys(map).length > 0;
   const snap = online.snap;
@@ -454,18 +437,21 @@ export function GameApp() {
 
   function addPlayer() {
     const next = cleanName(draft);
-    if (!next || players.some((p) => p.toLocaleLowerCase() === next.toLocaleLowerCase())) return;
-    setPlayers((list) => [...list, next]);
+    if (!next || !hood || players.length >= LOCAL_MAX) return;
+    if (players.some((player) => player.name.toLocaleLowerCase() === next.toLocaleLowerCase())) return;
+    if (players.some((player) => player.hood === hood)) return;
+    setPlayers((list) => [...list, { name: next, hood }]);
     setDraft("");
+    setHood(null);
   }
 
   function startLocal() {
     if (!readyLocal) return;
-    const round = pickRound(players, k, map);
+    const round = pickRound(players.map((player) => player.name), k, map);
     if (!round) return;
     setLocal({
       step: "pass",
-      players: [...players],
+      players: players.map((player) => ({ ...player })),
       index: 0,
       seen: [],
       category: round.category,
@@ -559,23 +545,53 @@ export function GameApp() {
 
           {mode === "local" ? (
             <section className="flex flex-col gap-4 py-2">
-              <p className={`text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length} {t(lang, "players")}</p>
+              <p className={`text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
               <div className="flex flex-wrap gap-2">
-                {players.map((player) => (
-                  <span key={player} className="chip-in flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
-                    <AlienFace src={faces.get(player) ?? ""} className="size-7 rounded-full" />
-                    {player}
-                    <button type="button" aria-label={t(lang, "remove")} className="grid size-9 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p !== player))}>
-                      <X className="size-4" />
-                    </button>
-                  </span>
-                ))}
+                {players.map((player) => {
+                  const paint = HOODS.find((item) => item.id === player.hood) ?? HOODS[0];
+                  return (
+                    <span key={player.name} className="chip-in flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-1 text-sm">
+                      <Hoodie color={paint.hex} eye={paint.eye} className="h-9 w-6" />
+                      <span dir="auto">{player.name}</span>
+                      <button type="button" aria-label={t(lang, "remove")} className="grid size-9 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p.name !== player.name))}>
+                        <X className="size-4" />
+                      </button>
+                    </span>
+                  );
+                })}
               </div>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
-                <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
-                <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
-                <button type="submit" aria-label={t(lang, "addPlayer")} className="grid size-11 place-items-center rounded-card bg-primary text-bg"><Plus /></button>
-              </form>
+              {players.length >= LOCAL_MAX ? (
+                <p className="text-center text-sm text-muted">{t(lang, "maxSix")}</p>
+              ) : (
+                <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
+                  <p className="text-sm text-muted">{t(lang, "pickHood")}</p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {HOODS.map((paint) => {
+                      const taken = players.some((player) => player.hood === paint.id);
+                      const on = hood === paint.id;
+                      return (
+                        <button
+                          key={paint.id}
+                          type="button"
+                          disabled={taken}
+                          aria-pressed={on}
+                          aria-label={paint.id}
+                          onClick={() => setHood(paint.id)}
+                          className={`grid h-16 place-items-center rounded-card border bg-bg ${on ? "border-primary" : "border-line"} disabled:opacity-30`}
+                          style={on ? { boxShadow: `0 0 12px ${paint.hex}` } : undefined}
+                        >
+                          <Hoodie color={paint.hex} eye={paint.eye} className="h-14" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2">
+                    <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
+                    <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+                    <button type="submit" aria-label={t(lang, "addPlayer")} disabled={!hood || !draft.trim()} className="grid size-11 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><Plus /></button>
+                  </div>
+                </form>
+              )}
               {settings}
               {!readyLocal && <p className="text-center text-sm text-muted">{Object.keys(map).length === 0 ? t(lang, "pickCategory") : t(lang, "needPlayers", { n: min })}</p>}
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
@@ -724,7 +740,8 @@ const SPARKS: [string, string, string][] = [
   ["70px", "120px", "var(--color-primary)"],
 ];
 
-function GhostCall({ lang, name, portrait, children }: { lang: Lang; name: string; portrait: string; children?: ReactNode }) {
+function GhostCall({ lang, name, hood, children }: { lang: Lang; name: string; hood: HoodId; children?: ReactNode }) {
+  const paint = hoodOf(hood);
   return (
     <section className="pick-screen">
       <span className="reveal-flash pick-flash" />
@@ -741,56 +758,10 @@ function GhostCall({ lang, name, portrait, children }: { lang: Lang; name: strin
         <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="pick-ghost" />
       </span>
       <p className={`pick-kicker ${lang === "en" ? "pick-kicker-en uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
-      <AlienFace src={portrait} className="pick-face" />
+      <Hoodie color={paint.hex} eye={paint.eye} className="pick-hood" />
       <p className="pick-name" dir="auto">{name}</p>
       <p className={`pick-label ${lang === "en" ? "pick-label-en uppercase" : ""}`}>{t(lang, "speaksFirst")}</p>
       {children ? <div className="relative z-10 mt-3 w-full max-w-xs">{children}</div> : null}
-    </section>
-  );
-}
-
-function RevealBurst({
-  title,
-  tone,
-  people,
-  wordLabel,
-  word,
-  category,
-  children,
-}: {
-  title: string;
-  tone: "danger" | "good" | "primary";
-  people: { name: string; src: string }[];
-  wordLabel: string;
-  word: string;
-  category: string;
-  children?: ReactNode;
-}) {
-  const toneClass = tone === "good" ? "text-good" : tone === "primary" ? "text-primary" : "text-danger";
-  const face = people.length > 2 ? "size-24" : people.length > 1 ? "size-36" : "size-48";
-  return (
-    <section className="reveal-screen -mx-4 min-h-0 flex-1">
-      <span className="reveal-flash" />
-      <span className="reveal-ring" />
-      <span className="reveal-ring reveal-ring-2" />
-      {SPARKS.map(([x, y, color], index) => (
-        <span key={index} className="reveal-spark" style={{ ["--x" as string]: x, ["--y" as string]: y, background: color, animationDelay: `${index * 25}ms` }} />
-      ))}
-      <h2 className={`reveal-title ${toneClass}`}>{title}</h2>
-      <div className="relative z-10 flex flex-wrap items-end justify-center gap-5">
-        {people.map((person, index) => (
-          <span key={person.name} className="reveal-face flex flex-col items-center gap-2" style={{ animationDelay: `${0.08 + index * 0.14}s` }}>
-            {person.src ? <AlienFace src={person.src} className={`face-glow-danger ${face} rounded-full border-4 border-danger object-cover`} /> : null}
-            <span className="max-w-36 truncate text-lg font-extrabold">{person.name}</span>
-          </span>
-        ))}
-      </div>
-      <div className="reveal-word relative z-10 w-full rounded-card border border-danger bg-surface px-4 py-6">
-        <p className="track-label text-xs text-muted">{wordLabel}</p>
-        <p dir="auto" className="secret-word mt-2 break-words">{word}</p>
-        <p className="mt-3 text-sm font-semibold text-primary">{category}</p>
-      </div>
-      {children ? <div className="relative z-10 w-full">{children}</div> : null}
     </section>
   );
 }
@@ -810,73 +781,38 @@ function LocalScreen({
   seconds: number;
   onHome: () => void;
 }) {
-  const name = round.players[round.index] ?? "";
+  const crew = round.players[round.index];
+  const name = crew?.name ?? "";
   const imp = round.imposters.includes(name);
-  const faces = assignPortraits(round.players.map((player) => ({ key: player, name: player })));
+  const speaker = round.players.find((player) => player.name === round.first);
+  const speakerPaint = speaker ? hoodOf(speaker.hood) : null;
   const patch = (next: Partial<LocalRound>) => setRound({ ...round, ...next });
 
-  if (round.step === "pass") {
-    const looked = new Set(round.seen);
-    const allSeen = round.players.every((player) => looked.has(player));
-    return (
-      <section className="stage-in flex min-h-0 flex-1 flex-col gap-4">
-        <div className="pe-14">
-          <p className="look-kicker">{t(lang, "eyesOnly")}</p>
-          <h2 className="text-3xl font-extrabold">{t(lang, "tapName")}</h2>
-          <p className="text-sm text-muted">{t(lang, "tapHint")}</p>
-        </div>
-        <div className="flex flex-col gap-2">
-          {round.players.map((player, index) => {
-            const done = looked.has(player);
-            return (
-              <button
-                key={player}
-                type="button"
-                disabled={done}
-                onClick={() => patch({ step: "seen", index })}
-                className={`look-row flex min-h-16 items-center gap-3 rounded-card border px-3 text-start ${done ? "look-done border-line bg-surface/40 text-muted" : "look-live border-primary bg-surface"}`}
-              >
-                <AlienFace src={faces.get(player) ?? ""} className={`size-12 rounded-full border-2 ${done ? "border-line" : "face-glow border-primary"}`} />
-                <span dir="auto" className="min-w-0 flex-1 truncate text-xl font-bold">{player}</span>
-                {done ? <Check className="look-seal size-5 shrink-0 text-good" /> : null}
-              </button>
-            );
-          })}
-        </div>
-        {allSeen ? (
-          <Btn onClick={() => {
-            const first = round.players[Math.floor(Math.random() * round.players.length)] ?? "";
-            patch({ step: "table", first });
-          }}>{t(lang, "startGame")}</Btn>
-        ) : null}
-      </section>
-    );
-  }
+  useEffect(() => {
+    if (round.step !== "ride") return;
+    const id = setTimeout(() => {
+      setRound((cur) => (cur && cur.step === "ride" ? { ...cur, step: "pass" } : cur));
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [round.step, setRound]);
 
-  if (round.step === "seen") {
+  if (round.step === "pass" || round.step === "seen" || round.step === "ride") {
     return (
-      <section key={`seen-${name}`} className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <AlienFace src={faces.get(name) ?? ""} className="face-glow size-20 rounded-full border-2 border-primary" />
-        <p dir="auto" className="text-lg font-bold">{name}</p>
-        <div className="role-flip w-full rounded-card border border-line bg-surface p-8">
-          {imp ? (
-            <>
-              <p dir="auto" className="secret-word secret-hot text-danger">{lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")}</p>
-              <p className="mt-3 text-muted">{t(lang, "categoryLabel")}: {round.category}</p>
-            </>
-          ) : (
-            <>
-              <p dir="auto" className="secret-word">{round.word}</p>
-              <p className="mt-3 text-muted">{round.category}</p>
-            </>
-          )}
-        </div>
-        <p className="text-sm text-muted">{t(lang, "quiet")}</p>
-        <Btn onClick={() => {
+      <Elevator
+        lang={lang}
+        players={round.players}
+        seen={round.seen}
+        phase={round.step}
+        active={name}
+        imposter={imp}
+        word={round.word}
+        category={round.category}
+        onPick={(picked) => patch({ step: "seen", index: round.players.findIndex((player) => player.name === picked) })}
+        onHide={() => {
           const seen = round.seen.includes(name) ? round.seen : [...round.seen, name];
-          patch({ step: "pass", seen });
-        }}>{t(lang, "backToList")}</Btn>
-      </section>
+          patch(seen.length === round.players.length ? { step: "cover", seen } : { step: "ride", seen });
+        }}
+      />
     );
   }
 
@@ -886,7 +822,7 @@ function LocalScreen({
         <p className="text-5xl font-extrabold text-primary">{t(lang, "wordHidden")}</p>
         <p className="max-w-xs text-sm text-muted">{t(lang, "tableHint")}</p>
         <Btn onClick={() => {
-          const first = round.players[Math.floor(Math.random() * round.players.length)] ?? "";
+          const first = round.players[Math.floor(Math.random() * round.players.length)]?.name ?? "";
           patch({ step: "table", first });
         }}>{t(lang, "startGame")}</Btn>
       </section>
@@ -895,7 +831,7 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <GhostCall lang={lang} name={round.first} portrait={faces.get(round.first) ?? ""}>
+      <GhostCall lang={lang} name={round.first} hood={speaker?.hood ?? "cyan"}>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
       </GhostCall>
     );
@@ -904,7 +840,11 @@ function LocalScreen({
   if (round.step === "discuss") {
     return (
       <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-sm text-muted">{round.first} · {t(lang, "speaksFirst")}</p>
+        <p className="flex items-center justify-center gap-2 text-sm text-muted">
+          {speakerPaint ? <Hoodie color={speakerPaint.hex} eye={speakerPaint.eye} className="h-12 w-8" /> : null}
+          <span dir="auto" className="font-bold text-fg">{round.first}</span>
+          <span>· {t(lang, "speaksFirst")}</span>
+        </p>
         <h2 className="text-3xl font-bold text-primary">{t(lang, "discussion")}</h2>
         <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
         <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
@@ -914,16 +854,15 @@ function LocalScreen({
   }
 
   return (
-    <RevealBurst
-      title={t(lang, "revealTitle")}
-      tone="danger"
-      people={round.imposters.map((imposter) => ({ name: imposter, src: faces.get(imposter) ?? "" }))}
-      wordLabel={t(lang, "theWord")}
+    <RevealLift
+      players={round.players}
+      imposters={round.imposters}
       word={round.word}
       category={round.category}
+      wordLabel={t(lang, "theWord")}
     >
       <Btn onClick={onHome}>{t(lang, "playAgain")}</Btn>
-    </RevealBurst>
+    </RevealLift>
   );
 }
 
@@ -953,6 +892,7 @@ function OnlineScreen(props: {
   const { lang, snap } = props;
   const me = snap.seats.find((s) => s.id === snap.selfId);
   const faces = assignPortraits(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
+  const hoods = assignHoods(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
@@ -1044,7 +984,7 @@ function OnlineScreen(props: {
           {snap.firstId && snap.seats.some((seat) => seat.id === snap.firstId) && (
             <p className="mb-2 flex items-center justify-center gap-2 text-sm">
               <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="size-8 object-contain" />
-              <AlienFace src={faces.get(snap.firstId) ?? ""} className="size-8 rounded-full" />
+              <Hoodie color={hoodOf(hoods.get(snap.firstId) ?? "cyan").hex} eye={hoodOf(hoods.get(snap.firstId) ?? "cyan").eye} className="h-10 w-7" />
               <span className="font-bold">{snap.seats.find((seat) => seat.id === snap.firstId)?.id === snap.selfId ? t(lang, "you") : snap.seats.find((seat) => seat.id === snap.firstId)?.name}</span>
               <span className="text-muted">{t(lang, "speaksFirst")}</span>
             </p>
@@ -1085,7 +1025,8 @@ function OnlineScreen(props: {
           inconclusive={snap.results.inconclusive}
           word={snap.results.word ?? (snap.role?.kind === "crew" ? snap.role.word : null) ?? "—"}
           category={snap.results.category}
-          imposterNames={snap.results.imposters.map((imposter) => ({ name: imposter.name, src: faces.get(imposter.id) ?? "" }))}
+          players={snap.seats.map((seat) => ({ name: seat.name, hood: hoods.get(seat.id) ?? "cyan" }))}
+          imposters={snap.results.imposters.map((imposter) => imposter.name)}
           rows={snap.results.tally}
           accused={snap.results.accused}
           faces={faces}
@@ -1093,7 +1034,7 @@ function OnlineScreen(props: {
         />
       )}
       {showCall && firstSeat && (
-        <GhostCall lang={lang} name={firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name} portrait={faces.get(firstSeat.id) ?? ""}>
+        <GhostCall lang={lang} name={firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name} hood={hoods.get(firstSeat.id) ?? "cyan"}>
           <Btn onClick={() => setSeenCall(firstSeat.id)}>{t(lang, "gotIt")}</Btn>
         </GhostCall>
       )}
@@ -1107,7 +1048,8 @@ function ResultBlock({
   inconclusive,
   word,
   category,
-  imposterNames,
+  players,
+  imposters,
   rows,
   accused,
   faces,
@@ -1118,24 +1060,27 @@ function ResultBlock({
   inconclusive: boolean;
   word: string | null;
   category: string;
-  imposterNames: { name: string; src: string }[];
+  players: { name: string; hood: HoodId }[];
+  imposters: string[];
   rows: { id: string; name: string; votes: number }[];
   accused: string[];
   faces: Map<string, string>;
   onAgain?: () => void;
 }) {
   return (
-    <RevealBurst
-      title={crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}
-      tone={crewWins ? "good" : "danger"}
-      people={imposterNames}
-      wordLabel={t(lang, "theWord")}
-      word={word ?? "—"}
-      category={category}
-    >
-      {inconclusive && <p className="mb-3 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
-      {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
-      {onAgain && <div className="mt-4"><Btn onClick={onAgain}>{t(lang, "playAgain")}</Btn></div>}
-    </RevealBurst>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <h2 className={`text-center text-3xl font-extrabold ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
+      <RevealLift
+        players={players}
+        imposters={imposters}
+        word={word ?? "—"}
+        category={category}
+        wordLabel={t(lang, "theWord")}
+      >
+        {inconclusive && <p className="mb-3 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
+        {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
+        {onAgain && <Btn onClick={onAgain}>{t(lang, "playAgain")}</Btn>}
+      </RevealLift>
+    </div>
   );
 }

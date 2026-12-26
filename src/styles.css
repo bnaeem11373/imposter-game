@@ -557,6 +557,13 @@ html[lang="ar"] .look-kicker {
   box-shadow: 0 0 28px color-mix(in srgb, var(--color-primary) 45%, transparent);
   animation: reveal-boom 0.55s cubic-bezier(0.15, 0.9, 0.2, 1.25) 0.22s both;
 }
+.pick-hood {
+  position: relative;
+  z-index: 1;
+  width: 6.75rem;
+  height: auto;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--color-primary) 45%, transparent));
+}
 .pick-name {
   max-width: 100%;
   overflow: hidden;
@@ -657,6 +664,222 @@ html[lang="ur"] .text-xl,
 html[lang="ar"] .text-xl {
   line-height: 1.9;
 }
+
+.lift-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: Outfit, ui-sans-serif, sans-serif;
+}
+.lift-floor {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  color: #7dffa8;
+  text-shadow: 0 0 14px rgba(61, 220, 151, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+.lift-floor-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  color: var(--color-muted);
+}
+.lift-ride .lift-floor {
+  animation: floor-flick 0.16s steps(2, end) 8;
+}
+@keyframes floor-flick {
+  50% { opacity: 0.25; }
+}
+.lift-car {
+  position: relative;
+  min-height: 16rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 40%, #123);
+  background: #05080e;
+  box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.55);
+}
+.lift-hall,
+.lift-shaft,
+.lift-lamp,
+.lift-crew,
+.lift-door,
+.lift-frame {
+  position: absolute;
+}
+.lift-hall {
+  inset: 0;
+  background: radial-gradient(circle at 50% 78%, #1a3348, #05070c 68%);
+}
+.lift-shaft {
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 26px,
+    rgba(125, 211, 252, 0.16) 26px 28px
+  );
+}
+.lift-ride .lift-shaft {
+  animation: shaft-drop 2.2s linear 0.35s;
+}
+@keyframes shaft-drop {
+  from { background-position: 0 0; }
+  to { background-position: 0 240px; }
+}
+.lift-lamp {
+  z-index: 3;
+  top: 16px;
+  left: 22%;
+  width: 56%;
+  height: 5px;
+  border-radius: 99px;
+  background: #e7fbff;
+  box-shadow: 0 0 16px 4px rgba(125, 211, 252, 0.7);
+}
+.lift-ride .lift-lamp {
+  animation: lamp-flick 0.14s steps(2, end) 8 0.4s;
+}
+@keyframes lamp-flick {
+  50% { opacity: 0.35; }
+}
+.lift-crew {
+  left: 7%;
+  right: 7%;
+  bottom: 6%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 78%;
+}
+.lift-person {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  max-width: 5.4rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.hood-out { z-index: 8; }
+.hood-wait { opacity: 0.35; }
+.hood-bob {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 100%;
+  animation: hood-bob 2.8s ease-in-out infinite;
+}
+@keyframes hood-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.hood-out .hood-bob {
+  animation: step-off 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes step-off {
+  to { transform: translateY(10%) scale(1.14); }
+}
+.hood-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hood-blink 4.8s infinite;
+}
+@keyframes hood-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.15); }
+}
+.lift-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[lang="ur"] .lift-name,
+html[lang="ar"] .lift-name {
+  font-size: 0.82rem;
+  line-height: 1.7;
+  white-space: normal;
+}
+.lift-door {
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 51%;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06), transparent 16% 84%, rgba(0, 0, 0, 0.28)),
+    linear-gradient(#2a3b52, #182433);
+}
+.lift-door-l { left: 0; border-right: 2px solid #070b10; }
+.lift-door-r { right: 0; border-left: 2px solid #070b10; }
+.lift-open .lift-door-l,
+.lift-arrive .lift-door-l { transform: translateX(-93%); }
+.lift-open .lift-door-r,
+.lift-arrive .lift-door-r { transform: translateX(93%); }
+.lift-arrive .lift-door-l { animation: door-open-l 1.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lift-arrive .lift-door-r { animation: door-open-r 1.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lift-ride .lift-door-l { animation: door-trip-l 3s linear forwards; }
+.lift-ride .lift-door-r { animation: door-trip-r 3s linear forwards; }
+@keyframes door-open-l {
+  0%, 30% { transform: translateX(0); }
+  100% { transform: translateX(-93%); }
+}
+@keyframes door-open-r {
+  0%, 30% { transform: translateX(0); }
+  100% { transform: translateX(93%); }
+}
+@keyframes door-trip-l {
+  0% { transform: translateX(-93%); }
+  14% { transform: translateX(0); }
+  82% { transform: translateX(0); }
+  100% { transform: translateX(-93%); }
+}
+@keyframes door-trip-r {
+  0% { transform: translateX(93%); }
+  14% { transform: translateX(0); }
+  82% { transform: translateX(0); }
+  100% { transform: translateX(93%); }
+}
+.lift-frame {
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border: 11px solid #0b1018;
+  border-radius: 1.15rem;
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.28);
+}
+.lift-climb .lift-shaft {
+  animation: shaft-rise 3s linear forwards;
+}
+.lift-climb .lift-floor {
+  animation: floor-flick 0.16s steps(2, end) 10;
+}
+@keyframes shaft-rise {
+  from { background-position: 0 280px; }
+  to { background-position: 0 0; }
+}
+.lift-reveal.lift-open .lift-door-l {
+  animation: door-open-l 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.lift-reveal.lift-open .lift-door-r {
+  animation: door-open-r 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hood-down {
+  display: block;
+  width: 100%;
+  transform: rotate(76deg) scale(0.82);
+  transform-origin: 50% 58%;
+}
+.hood-fallen { opacity: 0.8; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
