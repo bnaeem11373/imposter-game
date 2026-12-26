@@ -45,7 +45,7 @@ export function Elevator({
         <div className="lift-shaft" />
         <div className="lift-lamp" />
         <div className="lift-crew">
-          {riding.map((player, index) => {
+          {riding.map((player) => {
             const hood = hoodOf(player.hood);
             const off = phase === "seen" && player.name === active;
             const waiting = phase !== "pass";
@@ -56,9 +56,8 @@ export function Elevator({
                 disabled={waiting}
                 onClick={() => onPick(player.name)}
                 className={`lift-person ${off ? "hood-out" : ""} ${waiting && !off ? "hood-wait" : ""}`}
-                style={{ animationDelay: `${index * 0.18}s` }}
               >
-                <span className="hood-bob" style={{ animationDelay: `${index * 0.22}s` }}>
+                <span className="hood-bob">
                   <Hoodie color={hood.hex} eye={hood.eye} />
                 </span>
                 <span dir="auto" className="lift-name">{player.name}</span>
