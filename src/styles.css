@@ -773,6 +773,7 @@ html[lang="ar"] .text-xl {
   width: 100%;
   align-items: flex-end;
   justify-content: center;
+  gap: 0.45rem;
 }
 .lift-row + .lift-row { z-index: 2; }
 .lift-person {
@@ -785,8 +786,8 @@ html[lang="ar"] .text-xl {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  max-width: 5.4rem;
-  overflow: visible;
+  max-width: 4.4rem;
+  overflow: hidden;
   border: 0;
   background: transparent;
   padding: 0;
@@ -795,7 +796,7 @@ html[lang="ar"] .text-xl {
 .lift-crowd .lift-person { max-width: none; }
 .lift-crowd .lift-name { font-size: 0.58rem; }
 .lift-crowd .lift-tag { font-size: 0.48rem; letter-spacing: 0; }
-.lift-person.hood-star { z-index: 5; }
+.lift-person.hood-star { z-index: 5; overflow: visible; }
 .hood-guilty svg {
   filter: drop-shadow(0 0 8px #ff4d6a) drop-shadow(0 0 18px #ff3355);
 }
@@ -828,21 +829,24 @@ html[lang="ar"] .text-xl {
 }
 .lift-person:has(.hood-step) { z-index: 3; }
 .hood-down {
+  position: relative;
   width: 100%;
-  height: auto;
+  aspect-ratio: 1.15;
+  overflow: hidden;
 }
 .hood-down svg {
-  position: relative;
-  left: auto;
-  width: 100%;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 48%;
   height: auto;
   max-height: none;
-  transform-origin: 50% 96%;
-  animation: hood-drop 0.7s cubic-bezier(0.2, 0.75, 0.2, 1) forwards;
+  transform-origin: 50% 100%;
+  animation: hood-drop 0.65s cubic-bezier(0.2, 0.75, 0.2, 1) forwards;
 }
 @keyframes hood-drop {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(68deg); }
+  from { transform: translateX(-50%) rotate(0deg); }
+  to { transform: translateX(-50%) rotate(90deg); }
 }
 .lift-tag {
   position: absolute;

@@ -4,7 +4,7 @@ import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodies";
-import { setMusicVolume, setVoiceVolume, unlockAudio, watchVoice } from "@/game/ambience";
+import { playArrive, playRide, setMusicVolume, setVoiceVolume, unlockAudio, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { Hoodie } from "@/components/game/hoodie";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
@@ -470,6 +470,7 @@ export function GameApp() {
     if (!readyLocal) return;
     const round = pickRound(players.map((player) => player.name), k, map);
     if (!round) return;
+    playArrive();
     setLocal({
       step: "pass",
       players: players.map((player) => ({ ...player })),
@@ -568,7 +569,7 @@ export function GameApp() {
           {mode === "local" ? (
             <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
               <p className={`shrink-0 text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div className={players.length ? "flex min-h-0 flex-1 flex-col gap-1 overflow-hidden" : "flex flex-col gap-1"}>
+              <div className="flex flex-col gap-1">
                 {players.map((player) => (
                   <div key={player.name} className="flex items-center gap-1.5">
                     <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>
@@ -649,7 +650,7 @@ export function GameApp() {
           onLeave={online.leave}
           onMic={() => online.mic(!snap.micOn)}
           onCam={() => online.cam(!snap.camOn)}
-          onStart={() => online.start({ k, discussMs: seconds * 1000, categories: map })}
+          onStart={() => { playRide(); online.start({ k, discussMs: seconds * 1000, categories: map }); }}
           onReady={online.ready}
           onForce={online.forceDiscuss}
           onBegin={online.beginTalk}
@@ -824,6 +825,7 @@ function LocalScreen({
         onPick={(picked) => patch({ step: "seen", index: round.players.findIndex((player) => player.name === picked) })}
         onHide={() => {
           const seen = round.seen.includes(name) ? round.seen : [...round.seen, name];
+          if (seen.length < round.players.length) playRide();
           patch(seen.length === round.players.length ? { step: "cover", seen } : { step: "ride", seen });
         }}
       />
@@ -882,8 +884,8 @@ function LocalScreen({
     return (
       <section key="verdict" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <p className="text-4xl font-extrabold">{t(lang, "whoWon")}</p>
-        <Btn onClick={() => patch({ step: "reveal", crewWon: true })}>{t(lang, "crewWins")}</Btn>
-        <Btn tone="danger" onClick={() => patch({ step: "reveal", crewWon: false })}>{t(lang, "imposterWins")}</Btn>
+        <Btn onClick={() => { playRide(); patch({ step: "reveal", crewWon: true }); }}>{t(lang, "crewWins")}</Btn>
+        <Btn tone="danger" onClick={() => { playRide(); patch({ step: "reveal", crewWon: false }); }}>{t(lang, "imposterWins")}</Btn>
       </section>
     );
   }

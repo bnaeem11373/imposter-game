@@ -43,73 +43,102 @@ function tone(freq: number, seconds: number, amount: number) {
   osc.stop(now + seconds + 0.05);
 }
 
-let pending: "ride" | "arrive" | "reveal" | null = null;
-
-function buzz(freq: number, seconds: number, amount: number, type: OscillatorType, sweep = 0) {
-  if (!ctx || !cues) return;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  const now = ctx.currentTime;
-  osc.frequency.setValueAtTime(freq, now);
-  if (sweep) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + sweep), now + seconds);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(amount, now + 0.03);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
-  osc.connect(gain);
-  gain.connect(cues);
-  osc.start(now);
-  osc.stop(now + seconds + 0.05);
+function makeWav(notes: { freq: number; at: number }[], seconds: number) {
+  const rate = 22050;
+  const count = Math.floor(rate * seconds);
+  const samples = new Int16Array(count);
+  for (let i = 0; i < count; i++) {
+    const t = i / rate;
+    let sample = 0;
+    for (const note of notes) {
+      const local = t - note.at;
+      if (local < 0) continue;
+      const env = Math.min(1, local * 90) * Math.exp(-2.2 * local);
+      sample += Math.sin(2 * Math.PI * note.freq * local) * env;
+      sample += Math.sin(2 * Math.PI * note.freq * 2 * local) * env * 0.4;
+    }
+    samples[i] = Math.max(-1, Math.min(1, sample * 0.95)) * 32767;
+  }
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) view.setInt16(44 + i * 2, samples[i], true);
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return `data:audio/wav;base64,${btoa(binary)}`;
 }
 
-function sound(kind: "ride" | "arrive" | "reveal") {
-  if (kind === "ride") {
-    buzz(196, 1.3, 0.55, "square", 220);
-    buzz(392, 1.3, 0.28, "triangle", 200);
-    return;
-  }
-  if (kind === "arrive") {
-    buzz(880, 0.55, 0.5, "square");
-    buzz(1318, 0.8, 0.28, "triangle");
-    return;
-  }
-  buzz(523, 0.7, 0.5, "square");
-  buzz(784, 0.95, 0.36, "square");
-  buzz(1046, 1.2, 0.22, "triangle");
+function clip(url: string) {
+  if (typeof Audio === "undefined") return null;
+  const audio = new Audio(url);
+  audio.preload = "auto";
+  audio.volume = 1;
+  return audio;
 }
 
-async function cue(kind: "ride" | "arrive" | "reveal") {
-  const audio = context();
-  if (!audio || !master || musicLevel < 0.02) return;
-  pending = kind;
-  try { await audio.resume(); } catch { return; }
-  if (audio.state !== "running" || pending !== kind) return;
-  pending = null;
-  sound(kind);
+const clips = {
+  ride: clip(makeWav([{ freq: 247, at: 0 }, { freq: 392, at: 0.28 }, { freq: 523, at: 0.56 }], 1.15)),
+  arrive: clip(makeWav([{ freq: 880, at: 0 }, { freq: 1318, at: 0.1 }], 0.7)),
+  reveal: clip(makeWav([{ freq: 523, at: 0 }, { freq: 659, at: 0.12 }, { freq: 784, at: 0.24 }, { freq: 1046, at: 0.36 }], 1.15)),
+  silent: clip(makeWav([], 0.05)),
+};
+
+let lastKind = "";
+let lastAt = 0;
+
+function playback() {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  try {
+    if (nav.audioSession) nav.audioSession.type = "playback";
+  } catch { /* older phones */ }
+}
+
+function playClip(kind: keyof typeof clips) {
+  const now = Date.now();
+  if (kind === lastKind && now - lastAt < 700) return;
+  lastKind = kind;
+  lastAt = now;
+  playback();
+  const audio = clips[kind];
+  if (!audio) return;
+  audio.volume = 1;
+  try { audio.currentTime = 0; } catch { /* not ready yet */ }
+  void audio.play().catch(() => {});
 }
 
 export function unlockAudio() {
-  const audio = context();
+  playback();
+  const audio = clips.silent;
   if (!audio) return;
-  void audio.resume().then(() => {
-    if (audio.state === "running" && pending) {
-      const next = pending;
-      pending = null;
-      sound(next);
-    }
-  });
+  void audio.play().catch(() => {});
 }
 
 export function playRide() {
-  cue("ride");
+  playClip("ride");
 }
 
 export function playArrive() {
-  cue("arrive");
+  playClip("arrive");
 }
 
 export function playReveal() {
-  cue("reveal");
+  playClip("reveal");
 }
 
 function ensure() {
