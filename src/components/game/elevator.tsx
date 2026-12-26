@@ -3,7 +3,7 @@ import { t, type Lang } from "@/game/i18n";
 import { hoodOf, type HoodId } from "@/game/hoodies";
 import { Hoodie } from "@/components/game/hoodie";
 
-type Rider = { name: string; hood: HoodId };
+type Rider = { name: string; hood: HoodId; id?: string };
 
 export function Elevator({
   lang,
@@ -102,6 +102,7 @@ export function RevealLift({
   word,
   category,
   wordLabel,
+  mark,
   children,
 }: {
   players: Rider[];
@@ -109,11 +110,12 @@ export function RevealLift({
   word: string;
   category: string;
   wordLabel: string;
+  mark: string;
   children?: ReactNode;
 }) {
   const [floor, setFloor] = useState(1);
   const [open, setOpen] = useState(false);
-  const guilty = new Set(imposters);
+  const guilty = new Set(imposters.map((item) => item.trim().toLocaleLowerCase()));
 
   useEffect(() => {
     const start = performance.now();
@@ -142,13 +144,15 @@ export function RevealLift({
         <div className="lift-crew">
           {players.map((player, index) => {
             const hood = hoodOf(player.hood);
-            const imp = guilty.has(player.name);
+            const keys = [player.id, player.name].filter((item): item is string => !!item).map((item) => item.trim().toLocaleLowerCase());
+            const imp = keys.some((key) => guilty.has(key));
             return (
-              <div key={`${player.name}-${index}`} className={`lift-person ${open && imp ? "hood-out" : ""} ${imp ? "" : "hood-fallen"}`}>
-                <span className={imp ? "hood-bob" : "hood-down"}>
-                  <Hoodie color={hood.hex} eye={hood.eye} out={!imp} />
+              <div key={`${player.id ?? player.name}-${index}`} className={`lift-person ${imp ? "hood-guilty" : "hood-crew"}`}>
+                <span className={open && imp ? "hood-step" : "hood-bob"}>
+                  <Hoodie color={hood.hex} eye={hood.eye} />
                 </span>
                 <span dir="auto" className="lift-name">{player.name}</span>
+                {open && imp ? <span className="lift-tag">{mark}</span> : null}
               </div>
             );
           })}

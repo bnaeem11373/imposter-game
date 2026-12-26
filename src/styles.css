@@ -767,7 +767,25 @@ html[lang="ar"] .text-xl {
   padding: 0;
   color: inherit;
 }
-.hood-out { z-index: 8; }
+.hood-guilty { z-index: 8; }
+.hood-crew { opacity: 0.42; }
+.hood-step {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 100%;
+  animation: step-off 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes step-off {
+  to { transform: translateY(-16%) scale(1.2); }
+}
+.lift-tag {
+  margin-top: 0.1rem;
+  color: var(--color-danger);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .hood-wait { opacity: 0.35; }
 .hood-bob {
   display: block;
@@ -778,12 +796,6 @@ html[lang="ar"] .text-xl {
 @keyframes hood-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
-}
-.hood-out .hood-bob {
-  animation: step-off 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-}
-@keyframes step-off {
-  to { transform: translateY(10%) scale(1.14); }
 }
 .hood-eye {
   transform-box: fill-box;
@@ -809,6 +821,11 @@ html[lang="ar"] .lift-name {
   font-size: 0.82rem;
   line-height: 1.7;
   white-space: normal;
+}
+html[lang="ur"] .lift-tag,
+html[lang="ar"] .lift-tag {
+  letter-spacing: 0;
+  text-transform: none;
 }
 .lift-door {
   top: 0;
@@ -873,13 +890,6 @@ html[lang="ar"] .lift-name {
 .lift-reveal.lift-open .lift-door-r {
   animation: door-open-r 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.hood-down {
-  display: block;
-  width: 100%;
-  transform: rotate(76deg) scale(0.82);
-  transform-origin: 50% 58%;
-}
-.hood-fallen { opacity: 0.8; }
 
 @media (prefers-reduced-motion: reduce) {
   *,

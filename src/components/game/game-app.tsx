@@ -868,6 +868,7 @@ function LocalScreen({
       word={round.word}
       category={round.category}
       wordLabel={t(lang, "theWord")}
+      mark={t(lang, "imposter")}
     >
       <Btn onClick={onHome}>{t(lang, "playAgain")}</Btn>
     </RevealLift>
@@ -1033,8 +1034,8 @@ function OnlineScreen(props: {
           inconclusive={snap.results.inconclusive}
           word={snap.results.word ?? (snap.role?.kind === "crew" ? snap.role.word : null) ?? "—"}
           category={snap.results.category}
-          players={snap.seats.map((seat) => ({ name: seat.name, hood: hoods.get(seat.id) ?? "cyan" }))}
-          imposters={snap.results.imposters.map((imposter) => imposter.name)}
+          players={snap.seats.map((seat) => ({ id: seat.id, name: seat.name, hood: hoods.get(seat.id) ?? "cyan" }))}
+          imposters={snap.results.imposters.map((imposter) => imposter.id)}
           rows={snap.results.tally}
           accused={snap.results.accused}
           faces={faces}
@@ -1084,6 +1085,7 @@ function ResultBlock({
         word={word ?? "—"}
         category={category}
         wordLabel={t(lang, "theWord")}
+        mark={t(lang, "imposter")}
       >
         {inconclusive && <p className="mb-3 text-center text-sm text-muted">{t(lang, "inconclusive")}</p>}
         {rows.length > 0 && <TallyList rows={rows} accused={accused} faces={faces} />}
