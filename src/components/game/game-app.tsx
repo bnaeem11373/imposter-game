@@ -929,7 +929,8 @@ function OnlineScreen(props: {
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
-  const tight = snap.phase === "roles" || snap.phase === "results";
+  const tight = snap.phase === "roles" || snap.phase === "results" || snap.phase === "vote";
+  const pack = snap.phase === "vote" || snap.phase === "results";
   const myFloor = Math.max(1, snap.seats.findIndex((seat) => seat.id === snap.selfId) + 1);
 
   return (
@@ -949,7 +950,10 @@ function OnlineScreen(props: {
       {snap.banner === "left" && <p className="text-center text-sm text-danger">{t(lang, "someoneLeft")}</p>}
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
-      <div className={`shrink-0 ${tight || snap.seats.length >= 7 ? "grid grid-cols-4 gap-1" : snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}`}>
+      <div
+        className={`shrink-0 ${pack ? "grid gap-1" : tight || snap.seats.length >= 7 ? "grid grid-cols-4 gap-1" : snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}`}
+        style={pack ? { gridTemplateColumns: `repeat(${Math.max(snap.seats.length, 1)}, minmax(0, 1fr))` } : undefined}
+      >
         {snap.seats.map((seat, index) => (
           <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} />
         ))}
@@ -1025,20 +1029,24 @@ function OnlineScreen(props: {
       )}
 
       {snap.phase === "vote" && !snap.myVote && (
-        <div key="vote" className="stage-in flex flex-col gap-2">
-          <h2 className="text-center text-xl font-bold text-primary">{t(lang, "who")}</h2>
-          <p className="text-center text-sm text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
-          {snap.seats.map((seat) => {
-            const self = seat.id === snap.selfId;
-            const on = props.picks.includes(seat.id);
-            return (
-              <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-11 items-center gap-3 rounded-card border px-3 ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
-                <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-9 w-6" />
-                {self ? t(lang, "you") : seat.name}
-              </button>
-            );
-          })}
-          <Btn disabled={props.picks.length !== snap.k} onClick={props.onVote}>{t(lang, "vote")}</Btn>
+        <div key="vote" className="stage-in flex min-h-0 flex-1 flex-col gap-1.5">
+          <h2 className="shrink-0 text-center text-lg font-bold text-primary">{t(lang, "who")}</h2>
+          <p className="shrink-0 text-center text-xs text-muted">{t(lang, "voteNeed", { n: snap.k })}</p>
+          <div className="flex min-h-0 flex-1 flex-col gap-1">
+            {snap.seats.map((seat) => {
+              const self = seat.id === snap.selfId;
+              const on = props.picks.includes(seat.id);
+              return (
+                <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-0 flex-1 items-center gap-2 rounded-card border px-3 ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
+                  <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-7 w-5 shrink-0" />
+                  <span dir="auto" className="truncate">{self ? t(lang, "you") : seat.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="shrink-0">
+            <Btn disabled={props.picks.length !== snap.k} onClick={props.onVote}>{t(lang, "vote")}</Btn>
+          </div>
         </div>
       )}
 

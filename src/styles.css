@@ -772,6 +772,7 @@ html[lang="ar"] .text-xl {
   align-items: center;
   justify-content: flex-end;
   max-width: 5.4rem;
+  overflow: hidden;
   border: 0;
   background: transparent;
   padding: 0;
@@ -806,12 +807,18 @@ html[lang="ar"] .text-xl {
 @keyframes step-off {
   to { transform: translateY(-4%) scale(1.06); }
 }
+.lift-person:has(.hood-step) { z-index: 3; overflow: visible; }
 .hood-down {
-  transform-origin: 50% 78%;
+  flex: 0 0 auto;
+  width: 92%;
+  height: auto;
+  aspect-ratio: 1;
+  max-height: 72%;
+  transform-origin: center center;
   animation: hood-drop 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
 @keyframes hood-drop {
-  to { transform: rotate(72deg); }
+  to { transform: rotate(88deg) scale(0.9); }
 }
 .lift-tag {
   margin-top: 0.1rem;
