@@ -1,3 +1,4 @@
+import type { OutfitId } from "./hoodies";
 export type Lang = "en" | "ur" | "ar";
 
 export const WORDS: Record<Lang, Record<string, string[]>> = {
@@ -79,11 +80,13 @@ const STR = {
     gotIt: "Got it",
     needPlayers: "Need at least {n} players",
     pickCategory: "Pick at least one category",
-    pickHood: "Pick a hoodie color. Each color once.",
+    character: "Character",
+    surprise: "Surprise me",
+    done: "Done",
     maxSix: "8 players max",
     whoOff: "Who gets off?",
     nextFloor: "Next floor",
-    rulesLocal: "One phone: the elevator stops and each player taps their own hoodie once, then steps out. Crew see the secret word. Imposters only see the category. The doors shut and the next floor takes 3 seconds. Then start the game, discuss, and reveal.",
+    rulesLocal: "One phone: the elevator stops and each player taps their own character once, then steps out. Crew see the secret word. Imposters only see the category. The doors shut and the next floor takes 3 seconds. Then start the game, discuss, and reveal.",
     rulesOnline: "Online: share the room code. Everyone connects to everyone. Mic works with the camera off. The word is never sent to an imposter.",
     rulesVote: "Each player secretly names every imposter. Crew win only if the vote clearly picks all of them. A tie, or catching just one of two, is an imposter win.",
     connecting: "Connecting to the room server",
@@ -219,11 +222,13 @@ const STR = {
     gotIt: "سمجھ گیا",
     needPlayers: "کم از کم {n} کھلاڑی چاہیے",
     pickCategory: "کم از کم ایک زمرہ چنیں",
-    pickHood: "ہڈی کا رنگ چنیں۔ ہر رنگ ایک بار۔",
+    character: "کردار",
+    surprise: "کوئی بھی",
+    done: "ٹھیک ہے",
     maxSix: "زیادہ سے زیادہ ۸ کھلاڑی",
     whoOff: "کون اترے گا؟",
     nextFloor: "اگلی منزل",
-    rulesLocal: "ایک فون: لفٹ رکتی ہے اور ہر کھلاڑی اپنی ہڈی ایک بار دباتا ہے، پھر اترتا ہے۔ کرو کو لفظ نظر آتا ہے۔ امپوسٹر کو صرف زمرہ۔ دروازہ بند ہوتا ہے اور اگلی منزل ۳ سیکنڈ۔ پھر کھیل شروع کریں، بحث کریں، اور کھولیں۔",
+    rulesLocal: "ایک فون: لفٹ رکتی ہے اور ہر کھلاڑی اپنے کردار کو ایک بار دباتا ہے، پھر اترتا ہے۔ کرو کو لفظ نظر آتا ہے۔ امپوسٹر کو صرف زمرہ۔ دروازہ بند ہوتا ہے اور اگلی منزل ۳ سیکنڈ۔ پھر کھیل شروع کریں، بحث کریں، اور کھولیں۔",
     rulesOnline: "آن لائن: کوڈ بھیجیں۔ سب ایک دوسرے کو سنتے ہیں۔ مائیک کیمرا کے بغیر چلتا ہے۔ لفظ امپوسٹر تک نہیں جاتا۔",
     rulesVote: "ہر کھلاڑی چھپ کر ہر امپوسٹر کا نام لے۔ کرو تب جیتے ہیں جب ووٹ صاف طور پر سب کو پکڑے۔ برابری، یا دو میں سے ایک، امپوسٹر کی جیت ہے۔",
     connecting: "رابطہ ہو رہا ہے",
@@ -359,11 +364,13 @@ const STR = {
     gotIt: "فهمت",
     needPlayers: "يلزم {n} لاعبين على الأقل",
     pickCategory: "اختر فئة واحدة على الأقل",
-    pickHood: "اختر لون الهودي. كل لون مرة واحدة.",
+    character: "الشخصية",
+    surprise: "مفاجأة",
+    done: "تم",
     maxSix: "ثمانية لاعبين كحد أقصى",
     whoOff: "من ينزل؟",
     nextFloor: "الطابق التالي",
-    rulesLocal: "هاتف واحد: يتوقف المصعد ويضغط كل لاعب هوديه مرة واحدة ثم ينزل. الطاقم يرى الكلمة. المتسلل يرى الفئة فقط. يُغلق الباب والطابق التالي يستغرق ٣ ثوان. ثم ابدأوا اللعبة، تناقشوا، واكشفوا.",
+    rulesLocal: "هاتف واحد: يتوقف المصعد ويضغط كل لاعب شخصيته مرة واحدة ثم ينزل. الطاقم يرى الكلمة. المتسلل يرى الفئة فقط. يُغلق الباب والطابق التالي يستغرق ٣ ثوان. ثم ابدأوا اللعبة، تناقشوا، واكشفوا.",
     rulesOnline: "عبر الإنترنت: شاركوا الرمز. الجميع يتصل بالجميع. المايك يعمل دون كاميرا. الكلمة لا تُرسل للمتسلل.",
     rulesVote: "كل لاعب يسمي كل المتسللين سرا. يفوز الطاقم فقط إذا حدد التصويت جميعهم بوضوح. التعادل، أو كشف واحد من اثنين، فوز للمتسللين.",
     connecting: "جار الاتصال",
@@ -466,3 +473,11 @@ export function t(lang: Lang, key: Key, vars?: Record<string, string | number>):
 export function imposterLabel(lang: Lang, n: number): string {
   return n === 1 ? t(lang, "imposter") : t(lang, "imposters");
 }
+
+const OUTFIT_NAMES: Record<Lang, Record<OutfitId, string>> = {
+  en: { hoodie: "Hoodie", cat: "Cat", bunny: "Bunny", bear: "Bear", frog: "Frog", shark: "Shark", dino: "Dino", unicorn: "Unicorn", bee: "Bee", robot: "Robot", ninja: "Ninja", pirate: "Pirate", knight: "Knight", viking: "Viking", king: "King", wizard: "Wizard", vampire: "Vampire", mummy: "Mummy", skeleton: "Skeleton", pumpkin: "Pumpkin", detective: "Detective", cowboy: "Cowboy", astronaut: "Astronaut", jester: "Jester", chef: "Chef" },
+  ur: { hoodie: "ہڈی", cat: "بلی", bunny: "خرگوش", bear: "بھالو", frog: "مینڈک", shark: "شارک", dino: "ڈائنوسار", unicorn: "یونیکارن", bee: "شہد کی مکھی", robot: "روبوٹ", ninja: "ننجا", pirate: "بحری قزاق", knight: "نائٹ", viking: "وائکنگ", king: "بادشاہ", wizard: "جادوگر", vampire: "ویمپائر", mummy: "ممی", skeleton: "ڈھانچہ", pumpkin: "کدو", detective: "جاسوس", cowboy: "کاؤبوائے", astronaut: "خلا باز", jester: "مسخرہ", chef: "باورچی" },
+  ar: { hoodie: "هودي", cat: "قطة", bunny: "أرنب", bear: "دب", frog: "ضفدع", shark: "قرش", dino: "ديناصور", unicorn: "وحيد القرن الخرافي", bee: "نحلة", robot: "روبوت", ninja: "نينجا", pirate: "قرصان", knight: "فارس", viking: "فايكنغ", king: "ملك", wizard: "ساحر", vampire: "مصاص دماء", mummy: "مومياء", skeleton: "هيكل عظمي", pumpkin: "يقطينة", detective: "محقق", cowboy: "راعي بقر", astronaut: "رائد فضاء", jester: "مهرج", chef: "طاهٍ" },
+};
+
+export const outfitName = (lang: Lang, outfit: OutfitId) => OUTFIT_NAMES[lang][outfit];

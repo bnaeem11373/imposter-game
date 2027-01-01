@@ -813,6 +813,43 @@ html[lang="ar"] .look-kicker {
   overflow: auto;
 }
 
+/* Dressing room. The stage gives way first, so the outfits stay in view on a short phone. */
+.look-card { height: 46rem; overflow: hidden; }
+.look-stage {
+  position: relative;
+  display: grid;
+  height: clamp(6.5rem, calc(var(--app-h, 100svh) * 0.25), 12rem);
+  place-items: end center;
+  overflow: hidden;
+  border-radius: var(--radius-card, 0.75rem);
+  background:
+    radial-gradient(ellipse 46% 16% at 50% 94%, color-mix(in srgb, var(--paint) 60%, transparent), transparent),
+    radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--paint) 26%, #0b1220), #05080e 78%);
+}
+.look-star { height: 96%; transform-origin: 50% 96%; animation: look-swap 0.4s ease-out both; }
+.look-star svg { display: block; height: 100%; width: auto; }
+@keyframes look-swap {
+  0% { transform: translateY(-14%) scale(0.86, 1.08); }
+  50% { transform: scale(1.1, 0.88); }
+  75% { transform: scale(0.97, 1.04); }
+  100% { transform: none; }
+}
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A phone on its side has no room for a list inside the sheet, so the whole sheet scrolls. */
+@media (max-height: 480px) {
+  .look-card { height: auto; overflow: auto; }
+  .look-card .look-grid { flex: none; overflow: visible; }
+}
+.look-pick { display: grid; min-height: 4.5rem; padding: 0.3rem 0.1rem 0.15rem; place-items: center; }
+.look-pick svg { display: block; height: 4rem; max-width: 100%; }
+
 html[lang="ur"] .app-shell,
 html[lang="ar"] .app-shell {
   line-height: 1.8;

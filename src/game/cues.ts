@@ -7,11 +7,12 @@ export const RATE = 32000;
 
 export type Cue =
   | "intro" | "arrive" | "ride" | "step" | "smoke" | "opening"
-  | "hunt" | "crewWin" | "imposterWin" | "drop" | "pick" | "drift" | "tick" | "time" | "ding";
+  | "hunt" | "crewWin" | "imposterWin" | "drop" | "pick" | "drift" | "tick" | "time" | "ding" | "swap";
 
 export const INTRO = { seam: 0.42, doors: 0.45, doorsEnd: 1.2, eyes: 0.95, eyeGap: 0.14, ghost: 0.95, ghostNear: 1.96, letters: 2.452, letterGap: 0.065, letterCount: 8, redEyes: 3.22 };
 export const RIDE = { shut: 0.42, rumbleEnd: 2.29, beams: 0.42, beamGap: 0.31, beamCount: 6, reelStart: 0.4, reelLength: 2.1, reelSteps: 11, open: 2.46 };
 export const HUNT = { doors: 0.18, turns: [0.84, 1.56, 2.16], lock: 2.58, length: 3 };
+export const SWAP = { land: 0.2 };
 export const SMOKE = { clear: 1.02, word: 1.44, length: 1.9 };
 
 type Point = [at: number, value: number];
@@ -256,6 +257,13 @@ const DRAW: Record<Cue, () => Float32Array<ArrayBuffer>> = {
     s.bell(0, 311.13, 0.34, 0.7, 0.6);
     s.bell(0, 466.16, 0.22, 0.6, 0.6);
     s.bell(0.28, 311.13, 0.3, 0.7, 0.6);
+    return s.finish();
+  },
+  swap() {
+    const s = new Track(0.8);
+    s.air(0, [[0, 0], [0.09, 0.4], [SWAP.land, 0.1], [0.34, 0]], [[0, 700], [0.1, 2600], [0.34, 900]], 1.6);
+    s.thump(SWAP.land, 0.45, 190, 80, 0.06);
+    s.bell(SWAP.land, 987.77, 0.16, 0.12);
     return s.finish();
   },
   ding() {

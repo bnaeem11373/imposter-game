@@ -1,8 +1,14 @@
-export function Hoodie({ color, eye, out = false, className }: { color: string; eye: string; out?: boolean; className?: string }) {
+import { Hood, OUTFIT_ART } from "@/components/game/outfits";
+import type { OutfitId } from "@/game/hoodies";
+
+export function Hoodie({ color, eye, outfit = "hoodie", out = false, className }: { color: string; eye: string; outfit?: OutfitId; out?: boolean; className?: string }) {
   const ink = "#05070c";
+  const art = OUTFIT_ART[outfit];
+  const gap = art.eyes ?? 0;
   return (
     <svg viewBox="0 0 120 230" className={className} aria-hidden>
       <ellipse cx="60" cy="220" rx="32" ry="6" fill="#000" opacity="0.45" />
+      {art.back?.({ color })}
       <path d="M40 176h16l3 32H38z" fill="#141b26" />
       <path d="M64 176h16l3 32H62z" fill="#0e141c" />
       <path d="M32 202h30v7a8 8 0 0 1-8 8H36a7 7 0 0 1-7-7z" fill={ink} />
@@ -18,23 +24,25 @@ export function Hoodie({ color, eye, out = false, className }: { color: string; 
       <path d="M32 170h56v12H32z" fill={ink} opacity="0.28" />
       <path d="M38 132c2 6 10 10 22 10s20-4 22-10v24c-8 10-36 10-44 0z" fill={ink} opacity="0.24" />
       <path d="M34 120c10 10 24 12 26 12" fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="3" strokeLinecap="round" />
-      <path d="M50 112c-1 16 0 26 3 38" stroke={ink} strokeWidth="2" fill="none" />
-      <path d="M70 112c1 16 0 26-3 38" stroke={ink} strokeWidth="2" fill="none" />
-      <path d="M16 124C12 78 30 36 60 28c30 8 48 50 44 96-10-14-26-20-44-20s-34 6-44 20z" fill={color} />
-      <path d="M32 118c6-30 16-46 28-48 12 2 22 18 28 48-10-10-22-14-28-14s-18 4-28 14z" fill={ink} />
-      <ellipse cx="60" cy="90" rx="13" ry="15" fill="#020308" />
+      {art.chest ? art.chest({ color }) : (
+        <>
+          <path d="M50 112c-1 16 0 26 3 38" stroke={ink} strokeWidth="2" fill="none" />
+          <path d="M70 112c1 16 0 26-3 38" stroke={ink} strokeWidth="2" fill="none" />
+        </>
+      )}
+      {art.head ? art.head({ color }) : <Hood color={color} />}
+      {art.top?.({ color })}
       {out ? (
         <g stroke="#ff4d6a" strokeWidth="3.4" strokeLinecap="round">
-          <path d="M44 78l16 18M60 78l-16 18" />
-          <path d="M60 78l16 18M76 78l-16 18" />
+          <path d={`M${44 - gap} 78l16 18M${60 - gap} 78l-16 18`} />
+          {art.patch ? null : <path d={`M${60 + gap} 78l16 18M${76 + gap} 78l-16 18`} />}
         </g>
       ) : (
         <>
-          <rect className="hood-eye" x="49" y="86" width="8" height="3" rx="1.4" fill={eye} />
-          <rect className="hood-eye" x="63" y="86" width="8" height="3" rx="1.4" fill={eye} />
+          <rect className="hood-eye" x={49 - gap} y="86" width="8" height="3" rx="1.4" fill={eye} />
+          {art.patch ? null : <rect className="hood-eye" x={63 + gap} y="86" width="8" height="3" rx="1.4" fill={eye} />}
         </>
       )}
-      <path d="M34 64c10-24 20-34 30-36" fill="none" stroke="#fff" strokeOpacity="0.3" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }

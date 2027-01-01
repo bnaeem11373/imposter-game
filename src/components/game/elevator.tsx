@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { t, type Lang } from "@/game/i18n";
-import { hoodOf, type HoodId } from "@/game/hoodies";
+import { hoodOf, type HoodId, type OutfitId } from "@/game/hoodies";
 import { Hoodie } from "@/components/game/hoodie";
 import { Fog, SmokeCard } from "@/components/game/smoke";
 import { play } from "@/game/ambience";
 
-type Rider = { name: string; hood: HoodId; id?: string };
+type Rider = { name: string; hood: HoodId; outfit: OutfitId; id?: string };
 
 const HUNT_MS = 3000;
 const CAUGHT_MS = 2400;
@@ -129,7 +129,7 @@ export function Elevator({
                       className={`lift-person ${off ? "hood-away" : ""}`}
                     >
                       <span className="hood-bob">
-                        <Hoodie color={hood.hex} eye={hood.eye} />
+                        <Hoodie color={hood.hex} eye={hood.eye} outfit={player.outfit} />
                       </span>
                       <span dir="auto" className="lift-name">{player.name}</span>
                     </button>
@@ -139,7 +139,7 @@ export function Elevator({
             ))}
           </div>
         </div>
-        {hero ? <Hero hood={hero.hood} from={stepFrom} /> : null}
+        {hero ? <Hero hood={hero.hood} outfit={hero.outfit} from={stepFrom} /> : null}
         <Fog />
         <LiftDoors />
         {phase === "ride" ? (
@@ -168,13 +168,13 @@ export function Elevator({
   );
 }
 
-function Hero({ hood, from }: { hood: HoodId; from: number }) {
+function Hero({ hood, outfit, from }: { hood: HoodId; outfit: OutfitId; from: number }) {
   const paint = hoodOf(hood);
   useEffect(() => play("step"), []);
   return (
     <span className="hero" style={{ ["--from" as string]: `${from}px`, ["--paint" as string]: paint.hex }} aria-hidden>
       <i className="hero-pool" />
-      <Hoodie color={paint.hex} eye={paint.eye} />
+      <Hoodie color={paint.hex} eye={paint.eye} outfit={outfit} />
     </span>
   );
 }
@@ -281,7 +281,7 @@ export function RevealLift({
                 return (
                   <div key={player.id ?? player.name} data-seat={seat} className={`lift-person ${settled && imp ? "hood-star" : ""} ${stage === "caught" ? (imp ? "hood-away" : "hood-shy") : ""}`}>
                     <span className={`${settled ? (alive ? "hood-step" : "hood-down") : "hood-bob"} ${settled && imp ? "hood-guilty" : ""}`}>
-                      <Hoodie color={hood.hex} eye={settled && imp ? "#ff2048" : hood.eye} out={settled && !alive} />
+                      <Hoodie color={hood.hex} eye={settled && imp ? "#ff2048" : hood.eye} outfit={player.outfit} out={settled && !alive} />
                     </span>
                     <span dir="auto" className="lift-name">{player.name}</span>
                     {settled && imp ? <span className="lift-tag">{mark}</span> : null}
@@ -310,7 +310,7 @@ export function RevealLift({
           <div className={`caught ${culprits.length > 1 ? "caught-pair" : ""}`} dir="ltr">
             {culprits.map((player, index) => (
               <span key={player.id ?? player.name} className="caught-one" style={{ ["--from" as string]: `${aims[index]?.x ?? 0}px` }}>
-                <Hoodie color={hoodOf(player.hood).hex} eye="#ff2048" />
+                <Hoodie color={hoodOf(player.hood).hex} eye="#ff2048" outfit={player.outfit} />
                 <b dir="auto">{player.name}</b>
                 <strong>{mark}</strong>
               </span>
@@ -338,6 +338,7 @@ export function RoleLift({
   floor,
   name,
   hood,
+  outfit,
   imposter,
   word,
   category,
@@ -346,6 +347,7 @@ export function RoleLift({
   floor: number;
   name: string;
   hood: HoodId;
+  outfit: OutfitId;
   imposter: boolean;
   word: string | null;
   category: string;
@@ -369,7 +371,7 @@ export function RoleLift({
       </div>
       <div className="lift-car mt-1">
         <LiftRoom />
-        {open ? <Hero hood={hood} from={0} /> : null}
+        {open ? <Hero hood={hood} outfit={outfit} from={0} /> : null}
         <span dir="auto" className="lift-name role-name">{name}</span>
         <Fog />
         <LiftDoors />

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Ghost } from "@/components/game/ghost";
 import { Hoodie } from "@/components/game/hoodie";
 import { play } from "@/game/ambience";
-import { hoodOf, type HoodId } from "@/game/hoodies";
+import { hoodOf, type HoodId, type OutfitId } from "@/game/hoodies";
 
 const DRIFT_MS = 6000;
 
 /** Everyone stands around the clock while the ghost drifts from player to player. */
-export function GhostCircle({ players, first, left, total, label }: { players: { name: string; hood: HoodId }[]; first: string; left: number; total: number; label: string }) {
+export function GhostCircle({ players, first, left, total, label }: { players: { name: string; hood: HoodId; outfit: OutfitId }[]; first: string; left: number; total: number; label: string }) {
   const start = Math.max(0, players.findIndex((player) => player.name === first));
   const ring = [...players.slice(start), ...players.slice(0, start)];
   const [haunt, setHaunt] = useState(0);
@@ -53,7 +53,7 @@ export function GhostCircle({ players, first, left, total, label }: { players: {
           const { x, y } = spot(index);
           return (
             <span key={player.name} className={`circle-one ${index === haunt ? "circle-haunted" : ""}`} style={{ ["--x" as string]: x, ["--y" as string]: y }}>
-              <Hoodie color={paint.hex} eye={paint.eye} />
+              <Hoodie color={paint.hex} eye={paint.eye} outfit={player.outfit} />
               <span dir="auto" className="circle-name">{player.name}</span>
             </span>
           );

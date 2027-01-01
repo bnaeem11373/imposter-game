@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, UserRound, Users, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Shirt, Sun, UserRound, Users, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
-import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodies";
+import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId, type Look, type OutfitId } from "@/game/hoodies";
+import { keepLookFor, keepMyLook, lookFor, myLook } from "@/game/looks";
 import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
 import { isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
+import { CharacterSheet } from "@/components/game/character-sheet";
 import { AccountSheet } from "@/components/game/account-sheet";
 import { useAccount } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
@@ -17,7 +19,7 @@ import { SMOKE_A } from "@/components/game/smoke";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
 
 type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "verdict" | "reveal";
-type Crew = { name: string; hood: HoodId };
+type Crew = { name: string; hood: HoodId; outfit: OutfitId };
 
 type LocalRound = {
   step: Step;
@@ -71,7 +73,7 @@ function useOnline() {
       const room = new OnlineRoom();
       ref.current = room;
       room.subscribe(setSnap);
-      void room.resume(saved);
+      void room.resume(saved, myLook());
     }
     return () => ref.current?.leave();
   }, []);
@@ -90,12 +92,12 @@ function useOnline() {
     create: (name: string) => {
       const room = new OnlineRoom();
       open(room);
-      void room.create(name);
+      void room.create(name, myLook());
     },
     join: (name: string, code: string) => {
       const room = new OnlineRoom();
       open(room);
-      void room.join(name, code);
+      void room.join(name, code, myLook());
     },
     leave: () => {
       localStorage.removeItem("imposterRoom");
@@ -103,6 +105,7 @@ function useOnline() {
       ref.current = null;
       setSnap(null);
     },
+    dress: (look: Look) => ref.current?.setLook(look),
     mic: (on: boolean) => void ref.current?.setMic(on),
     cam: (on: boolean) => void ref.current?.setCam(on),
     start: (opts: { k: 1 | 2; discussMs: number; categories: Record<string, string[]> }) => ref.current?.start(opts),
@@ -241,7 +244,7 @@ function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean })
   );
 }
 
-function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat: Seat; self: boolean; youLabel: string; hood: HoodId; delay?: number; compact?: boolean }) {
+function Tile({ seat, self, youLabel, hood, delay = 0, compact = false, dressLabel, onDress }: { seat: Seat; self: boolean; youLabel: string; hood: HoodId; delay?: number; compact?: boolean; dressLabel: string; onDress?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const paint = hoodOf(hood);
@@ -266,14 +269,19 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat
       <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
       <audio ref={audioRef} autoPlay playsInline />
       {!show && (
-        <span className="flex size-full items-end justify-center bg-[#05080e] pb-3">
-          <Hoodie color={paint.hex} eye={paint.eye} className={compact ? "h-10" : "h-[78%]"} />
+        <span className={`flex size-full bg-[#05080e] ${compact ? "items-start justify-end pt-0.5" : "items-end justify-center pb-3"}`}>
+          <Hoodie color={paint.hex} eye={paint.eye} outfit={seat.outfit} className={compact ? "h-20 shrink-0" : "h-[78%]"} />
         </span>
       )}
-      <span className="absolute bottom-1 left-1 max-w-[80%] truncate rounded bg-bg px-1.5 py-0.5 text-xs text-fg">{self ? youLabel : seat.name}</span>
+      <span className={`absolute bottom-1 truncate rounded bg-bg py-0.5 text-xs text-fg ${compact ? "start-0.5 max-w-[58%] px-1" : "left-1 max-w-[80%] px-1.5"}`}>{self ? youLabel : seat.name}</span>
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
       <VoiceMeter stream={seat.stream} on={seat.mic} />
+      {onDress && (
+        <button type="button" aria-label={dressLabel} onClick={onDress} className={`absolute inset-0 flex items-start p-1 ${compact ? "justify-start ps-6" : "justify-end"}`}>
+          <span className={`grid place-items-center rounded-full border border-line bg-bg text-primary ${compact ? "size-6" : "size-8"}`}><Shirt className={compact ? "size-3" : "size-4"} /></span>
+        </button>
+      )}
     </div>
   );
 }
@@ -328,6 +336,9 @@ export function GameApp() {
   const [installed, setInstalled] = useState(false);
   const [effectsVol, setEffectsVol] = useState(1);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [mine, setMine] = useState<Look>({ outfit: "hoodie" });
+  /** Whose character is being dressed: a player on this phone, or your own online one. */
+  const [dressing, setDressing] = useState<{ name: string } | "me" | null>(null);
   const account = useAccount();
   const online = useOnline();
 
@@ -338,6 +349,7 @@ export function GameApp() {
       setCats(Object.keys(WORDS[saved]));
     }
     setDim(localStorage.getItem("imposterDim") === "1");
+    setMine(myLook());
     const stored = localStorage.getItem("imposterName");
     if (stored) setName(stored);
     const back = isReturning();
@@ -523,6 +535,7 @@ export function GameApp() {
     if (snap.phase === "vote") setPicks([]);
     if (snap.phase === "discuss" || snap.phase === "vote") setHideRole(true);
     if (snap.phase === "roles" || snap.phase === "lobby") setHideRole(false);
+    if (snap.phase !== "lobby") setDressing(null);
   }, [snap?.phase]);
 
   function changeLang(next: Lang) {
@@ -542,17 +555,27 @@ export function GameApp() {
     const next = cleanName(draft);
     if (!next || players.length >= LOCAL_MAX) return;
     if (players.some((player) => player.name.toLocaleLowerCase() === next.toLocaleLowerCase())) return;
-    const hood = HOODS.find((paint) => !players.some((player) => player.hood === paint.id))?.id;
+    const before = lookFor(next);
+    const free = HOODS.filter((paint) => !players.some((player) => player.hood === paint.id));
+    const hood = (free.find((paint) => paint.id === before?.hood) ?? free[0])?.id;
     if (!hood) return;
-    setPlayers((list) => [...list, { name: next, hood }]);
+    setPlayers((list) => [...list, { name: next, hood, outfit: before?.outfit ?? "hoodie" }]);
     setDraft("");
   }
 
-  function recolor(name: string, hood: HoodId) {
-    setPlayers((list) => {
-      if (list.some((player) => player.name !== name && player.hood === hood)) return list;
-      return list.map((player) => (player.name === name ? { ...player, hood } : player));
-    });
+  function dressPlayer(name: string, look: Look) {
+    const now = players.find((player) => player.name === name);
+    if (!now) return;
+    const next = { outfit: look.outfit, hood: look.hood ?? now.hood };
+    if (players.some((player) => player.name !== name && player.hood === next.hood)) return;
+    setPlayers((list) => list.map((player) => (player.name === name ? { ...player, ...next } : player)));
+    keepLookFor(name, next);
+  }
+
+  function dressMe(look: Look) {
+    setMine(look);
+    keepMyLook(look);
+    online.dress(look);
   }
 
   function startLocal() {
@@ -598,6 +621,19 @@ export function GameApp() {
     setTimeout(() => setCopied(false), 1600);
   }
 
+  const dressed = (() => {
+    if (!dressing) return null;
+    if (dressing !== "me") {
+      const player = players.find((item) => item.name === dressing.name);
+      return player && { look: player, hood: player.hood, taken: players.filter((item) => item !== player).map((item) => item.hood) };
+    }
+    if (snap?.status !== "in-room") return { look: mine, hood: mine.hood ?? "cyan", taken: [] };
+    // The host may start while someone is still dressing.
+    if (snap.phase !== "lobby") return null;
+    const hoods = seatHoods(snap.seats);
+    return { look: mine, hood: hoods.get(snap.selfId) ?? "cyan", taken: snap.seats.filter((seat) => seat.id !== snap.selfId).map((seat) => hoods.get(seat.id) ?? "cyan") };
+  })();
+
   const settings = (
     <div className="grid grid-cols-3 gap-2">
       <button type="button" className="flex min-h-14 flex-col items-center justify-center rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
@@ -635,33 +671,24 @@ export function GameApp() {
           {mode === "local" ? (
             <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&>*]:shrink-0">
               <p className={`shrink-0 text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div ref={rosterRef} className="-m-1 flex min-h-20 !shrink flex-col gap-1 overflow-y-auto p-1 [&>*]:shrink-0">
-                {players.map((player) => (
-                  <div key={player.name} className="flex items-center gap-1.5">
-                    <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>
-                    <span className="flex shrink-0 gap-1">
-                      {HOODS.map((paint) => {
-                        const mine = player.hood === paint.id;
-                        const taken = players.some((other) => other.name !== player.name && other.hood === paint.id);
-                        return (
-                          <button
-                            key={paint.id}
-                            type="button"
-                            disabled={taken}
-                            aria-pressed={mine}
-                            aria-label={paint.id}
-                            onClick={() => recolor(player.name, paint.id)}
-                            className={`size-[18px] rounded-full disabled:opacity-20 ${mine ? "ring-2 ring-fg ring-offset-1 ring-offset-bg" : ""}`}
-                            style={{ background: paint.hex }}
-                          />
-                        );
-                      })}
-                    </span>
-                    <button type="button" aria-label={t(lang, "remove")} className="grid size-8 shrink-0 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p.name !== player.name))}>
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                ))}
+              <div ref={rosterRef} className="-m-1 grid min-h-20 !shrink grid-cols-2 content-start gap-2 overflow-y-auto p-1">
+                {players.map((player) => {
+                  const paint = hoodOf(player.hood);
+                  return (
+                    <div key={player.name} className="flex min-w-0 items-center rounded-card border border-line bg-surface">
+                      <button type="button" aria-label={`${t(lang, "character")}: ${player.name}`} onClick={() => setDressing({ name: player.name })} className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 ps-2 text-start">
+                        <Hoodie color={paint.hex} eye={paint.eye} outfit={player.outfit} className="h-12 shrink-0" />
+                        <span className="min-w-0">
+                          <span dir="auto" className="block truncate text-sm font-semibold">{player.name}</span>
+                          <Shirt className="size-3.5 text-primary" />
+                        </span>
+                      </button>
+                      <button type="button" aria-label={t(lang, "remove")} className="grid size-9 shrink-0 place-items-center text-muted" onClick={() => setPlayers((list) => list.filter((p) => p.name !== player.name))}>
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
               {players.length >= LOCAL_MAX ? (
                 <p className="text-center text-sm text-muted">{t(lang, "maxSix")}</p>
@@ -681,7 +708,13 @@ export function GameApp() {
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
               {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
               <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
-              <input id="name" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t(lang, "yourName")} className="min-h-11 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              <div className="flex gap-2">
+                <button type="button" aria-label={t(lang, "character")} onClick={() => setDressing("me")} className="look-button relative grid h-16 w-14 shrink-0 place-items-center rounded-card border border-line bg-surface">
+                  <Hoodie color={hoodOf(mine.hood ?? "cyan").hex} eye={hoodOf(mine.hood ?? "cyan").eye} outfit={mine.outfit} className="h-14" />
+                  <span className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-line bg-bg text-primary"><Shirt className="size-3" /></span>
+                </button>
+                <input id="name" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t(lang, "yourName")} className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+              </div>
               {settings}
               <Btn onClick={() => { const n = remember(name); online.create(n || (lang === "ar" ? "المضيف" : lang === "ur" ? "ہوسٹ" : "Host")); }}>{snap?.status === "connecting" ? t(lang, "connecting") : t(lang, "createRoom")}</Btn>
               <p className="text-center text-sm text-muted">{t(lang, "or")}</p>
@@ -704,6 +737,7 @@ export function GameApp() {
         <OnlineScreen
           lang={lang}
           snap={snap}
+          onDress={() => setDressing("me")}
           left={left}
           hideRole={hideRole}
           picks={livePicks}
@@ -724,6 +758,18 @@ export function GameApp() {
           onVote={() => online.vote(livePicks)}
           onAgain={online.again}
           onHide={() => setHideRole((v) => !v)}
+        />
+      )}
+
+      {dressing && dressed && (
+        <CharacterSheet
+          lang={lang}
+          name={dressing === "me" ? "" : dressing.name}
+          look={dressed.look}
+          hood={dressed.hood}
+          taken={dressed.taken}
+          onChange={(look) => (dressing === "me" ? dressMe(look) : dressPlayer(dressing.name, look))}
+          onClose={() => setDressing(null)}
         />
       )}
 
@@ -839,7 +885,7 @@ const SPARKS: [string, string, string][] = [
   ["70px", "120px", "var(--color-primary)"],
 ];
 
-function GhostCall({ lang, name, hood, children }: { lang: Lang; name: string; hood: HoodId; children?: ReactNode }) {
+function GhostCall({ lang, name, hood, outfit, children }: { lang: Lang; name: string; hood: HoodId; outfit: OutfitId; children?: ReactNode }) {
   const paint = hoodOf(hood);
   useEffect(() => play("pick"), []);
   return (
@@ -858,12 +904,16 @@ function GhostCall({ lang, name, hood, children }: { lang: Lang; name: string; h
         <Ghost className="pick-ghost" />
       </span>
       <p className={`pick-kicker ${lang === "en" ? "pick-kicker-en uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
-      <Hoodie color={paint.hex} eye={paint.eye} className="pick-hood" />
+      <Hoodie color={paint.hex} eye={paint.eye} outfit={outfit} className="pick-hood" />
       <p className="pick-name" dir="auto">{name}</p>
       <p className={`pick-label ${lang === "en" ? "pick-label-en uppercase" : ""}`}>{t(lang, "speaksFirst")}</p>
       {children ? <div className="relative z-10 mt-3 w-full max-w-xs">{children}</div> : null}
     </section>
   );
+}
+
+function seatHoods(seats: Seat[]) {
+  return assignHoods(seats.map((seat) => ({ key: seat.id, name: seat.name, want: seat.want })));
 }
 
 function LocalScreen({
@@ -931,7 +981,7 @@ function LocalScreen({
 
   if (round.step === "table") {
     return (
-      <GhostCall lang={lang} name={round.first} hood={speaker?.hood ?? "cyan"}>
+      <GhostCall lang={lang} name={round.first} hood={speaker?.hood ?? "cyan"} outfit={speaker?.outfit ?? "hoodie"}>
         <Btn onClick={() => patch({ step: "ready" })}>{t(lang, "next")}</Btn>
       </GhostCall>
     );
@@ -940,7 +990,7 @@ function LocalScreen({
   if (round.step === "ready") {
     return (
       <section key="ready" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        {speakerPaint ? <Hoodie color={speakerPaint.hex} eye={speakerPaint.eye} className="h-40" /> : null}
+        {speakerPaint ? <Hoodie color={speakerPaint.hex} eye={speakerPaint.eye} outfit={speaker?.outfit} className="h-40" /> : null}
         <p dir="auto" className="text-4xl font-extrabold">{round.first}</p>
         <p className="text-sm text-muted">{t(lang, "speaksFirst")}</p>
         <Btn onClick={() => patch({ step: "discuss", endsAt: Date.now() + seconds * 1000 })}>{t(lang, "startDiscuss")}</Btn>
@@ -1000,6 +1050,7 @@ function OnlineScreen(props: {
   canStart: boolean;
   need: number;
   settings: ReactNode;
+  onDress: () => void;
   onCopy: () => void;
   onLeave: () => void;
   onMic: () => void;
@@ -1016,7 +1067,7 @@ function OnlineScreen(props: {
   const { lang, snap } = props;
   const me = snap.seats.find((s) => s.id === snap.selfId);
   const faces = assignPortraits(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
-  const hoods = assignHoods(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
+  const hoods = seatHoods(snap.seats);
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);
@@ -1045,7 +1096,7 @@ function OnlineScreen(props: {
         style={pack ? { gridTemplateColumns: `repeat(${Math.max(snap.seats.length, 1)}, minmax(0, 1fr))` } : undefined}
       >
         {snap.seats.map((seat, index) => (
-          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} />
+          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} dressLabel={t(lang, "character")} onDress={seat.id === snap.selfId && snap.phase === "lobby" && snap.status === "in-room" ? props.onDress : undefined} />
         ))}
       </div>
 
@@ -1081,6 +1132,7 @@ function OnlineScreen(props: {
             floor={myFloor}
             name={me?.id === snap.selfId ? t(lang, "you") : me?.name ?? ""}
             hood={hoods.get(snap.selfId) ?? "cyan"}
+            outfit={me?.outfit ?? "hoodie"}
             imposter={snap.role.kind === "imposter"}
             word={snap.role.word}
             category={snap.role.category}
@@ -1094,7 +1146,7 @@ function OnlineScreen(props: {
       {snap.phase === "discuss" && !snap.discussEndsAt && firstSeat && (
         <div className="flex min-h-fit flex-1 flex-col items-center justify-center gap-3 text-center [@media(max-height:700px)]:gap-1">
           <div className="flex items-end justify-center" dir="ltr">
-            <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28 [@media(max-height:820px)]:h-24 [@media(max-height:700px)]:h-14" />
+            <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} outfit={firstSeat.outfit} className="h-28 [@media(max-height:820px)]:h-24 [@media(max-height:700px)]:h-14" />
             <Ghost className="-ml-2 mb-4 h-28 [@media(max-height:820px)]:h-24 [@media(max-height:700px)]:mb-2 [@media(max-height:700px)]:h-14" />
           </div>
           <p dir="auto" className="text-4xl font-extrabold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</p>
@@ -1108,7 +1160,7 @@ function OnlineScreen(props: {
           {firstSeat && (
             <p className="mb-2 flex items-center justify-center gap-2 text-sm">
               <Ghost className="h-10 w-7" />
-              <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-10 w-7" />
+              <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} outfit={firstSeat.outfit} className="h-10 w-7" />
               <span className="font-bold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</span>
               <span className="text-muted">{t(lang, "speaksFirst")}</span>
             </p>
@@ -1129,8 +1181,8 @@ function OnlineScreen(props: {
               const self = seat.id === snap.selfId;
               const on = props.picks.includes(seat.id);
               return (
-                <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-card border px-2 leading-tight ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
-                  <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} className="h-6 w-4 shrink-0" />
+                <button key={seat.id} type="button" disabled={self} onClick={() => props.setPicks(on ? props.picks.filter((id) => id !== seat.id) : props.picks.length >= snap.k ? props.picks : [...props.picks, seat.id])} className={`flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-card border px-2 leading-tight [container-type:size] ${on ? "border-primary bg-primary text-bg" : "border-line bg-surface text-fg"} disabled:opacity-40`}>
+                  <Hoodie color={hoodOf(hoods.get(seat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(seat.id) ?? "cyan").eye} outfit={seat.outfit} className="h-[min(88cqh,4.5rem)] shrink-0" />
                   <span dir="auto" className="truncate">{self ? t(lang, "you") : seat.name}</span>
                 </button>
               );
@@ -1151,7 +1203,7 @@ function OnlineScreen(props: {
           inconclusive={snap.results.inconclusive}
           word={snap.results.word ?? (snap.role?.kind === "crew" ? snap.role.word : null) ?? "—"}
           category={snap.results.category}
-          players={snap.seats.map((seat) => ({ id: seat.id, name: seat.name, hood: hoods.get(seat.id) ?? "cyan" }))}
+          players={snap.seats.map((seat) => ({ id: seat.id, name: seat.name, hood: hoods.get(seat.id) ?? "cyan", outfit: seat.outfit }))}
           imposters={snap.results.imposters.map((imposter) => imposter.id)}
           rows={snap.results.tally}
           accused={snap.results.accused}
@@ -1183,7 +1235,7 @@ function ResultBlock({
   inconclusive: boolean;
   word: string | null;
   category: string;
-  players: { name: string; hood: HoodId; id?: string }[];
+  players: { name: string; hood: HoodId; outfit: OutfitId; id?: string }[];
   imposters: string[];
   rows: { id: string; name: string; votes: number }[];
   accused: string[];

@@ -13,6 +13,27 @@ export type HoodId = (typeof HOODS)[number]["id"];
 
 export const LOCAL_MAX = HOODS.length;
 
+/** What a character wears. Anyone can wear any of them, in their own color. */
+export const OUTFITS = [
+  "hoodie", "cat", "bunny", "bear", "frog",
+  "shark", "dino", "unicorn", "bee", "robot",
+  "ninja", "pirate", "knight", "viking", "king",
+  "wizard", "vampire", "mummy", "skeleton", "pumpkin",
+  "detective", "cowboy", "astronaut", "jester", "chef",
+] as const;
+
+export type OutfitId = (typeof OUTFITS)[number];
+export type Look = { outfit: OutfitId; hood?: HoodId };
+
+export function outfitFrom(value: unknown): OutfitId {
+  return OUTFITS.find((id) => id === value) ?? "hoodie";
+}
+
+/** Undefined means the player never picked a color, so the game gives them one. */
+export function hoodFrom(value: unknown): HoodId | undefined {
+  return HOODS.find((hood) => hood.id === value)?.id;
+}
+
 export function hoodOf(id: string) {
   return HOODS.find((hood) => hood.id === id) ?? HOODS[0];
 }
@@ -27,11 +48,20 @@ function hashName(name: string) {
   return h >>> 0;
 }
 
-/** Same person keeps the same hoodie on discussion and reveal. */
-export function assignHoods(players: { key: string; name: string }[]): Map<string, HoodId> {
+/**
+ * Same person keeps the same color on discussion and reveal, on every phone.
+ * A color someone asked for goes to whoever is first in the room, then everyone else gets one by name.
+ */
+export function assignHoods(players: { key: string; name: string; want?: HoodId }[]): Map<string, HoodId> {
   const used = new Set<number>();
   const out = new Map<string, HoodId>();
-  const ordered = [...players].sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  for (const player of players) {
+    const index = HOODS.findIndex((hood) => hood.id === player.want);
+    if (index < 0 || used.has(index)) continue;
+    used.add(index);
+    out.set(player.key, HOODS[index]!.id);
+  }
+  const ordered = players.filter((player) => !out.has(player.key)).sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
   for (const player of ordered) {
     let index = hashName(player.name) % HOODS.length;
     let hops = 0;

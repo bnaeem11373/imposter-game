@@ -7,7 +7,8 @@ Pass-the-phone and online party game. Crew members get a secret word. Imposters 
 ## Play
 
 - One phone: add names, pass the phone, reveal each role, discuss, vote.
-- Online: the host shares a 4-character room code. Camera and mic are optional. A portrait shows when the camera is off.
+- Online: the host shares a 4-character room code. Camera and mic are optional. Your character shows when the camera is off.
+- Characters: 25 outfits, each in 8 colors. Names are in `src/game/hoodies.ts` and `src/game/i18n.ts`, the drawings in `src/components/game/outfits.tsx`. Everyone in a game has their own color until all 8 are used. Choices are remembered on the phone (`src/game/looks.ts`), and online they travel with the player list, so phones on an older version just show the plain hoodie.
 - Languages: English, Urdu, and Arabic.
 - Accounts are optional. Sign in with Google, pick a unique handle, and add friends by handle.
 

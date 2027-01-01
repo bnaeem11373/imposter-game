@@ -1,5 +1,6 @@
 import type { CallOption, DataConnection, MediaConnection, Peer } from "peerjs";
 import { setMicLive } from "./ambience";
+import { hoodFrom, outfitFrom, type HoodId, type Look, type OutfitId } from "./hoodies";
 import { shuffle, tallyVotes } from "./rules";
 import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
 
@@ -11,6 +12,9 @@ export type RoomError = "room" | "join" | "media" | "host" | "full" | "busy" | "
 export type Seat = {
   id: string;
   name: string;
+  outfit: OutfitId;
+  /** The color they asked for, if any. */
+  want?: HoodId;
   ready: boolean;
   cam: boolean;
   mic: boolean;
@@ -52,9 +56,13 @@ export type RoomSnap = {
 
 export type StartOpts = { k: 1 | 2; discussMs: number; categories: Record<string, string[]> };
 
+type Person = { id: string; name: string; look: Look };
+
+/* Phones on an older version leave the look out, and skip the messages they do not know. */
 type Wire =
-  | { t: "hello"; name: string }
-  | { t: "roster"; players: { id: string; name: string }[] }
+  | { t: "hello"; name: string; look: Look }
+  | { t: "look"; look: Look }
+  | { t: "roster"; players: Person[] }
   | { t: "role"; kind: "imposter" | "crew"; category: string; k: 1 | 2; round?: number; again?: boolean }
   | { t: "need-word" }
   | { t: "share-word"; id: string }
@@ -108,6 +116,16 @@ function strs(v: unknown): string[] | null {
   return Array.isArray(v) && v.every((x) => typeof x === "string") ? v : null;
 }
 
+function lookOf(v: unknown): Look {
+  const row = rec(v);
+  return { outfit: outfitFrom(row?.outfit), hood: hoodFrom(row?.hood) };
+}
+
+function roster(v: unknown): Person[] | null {
+  const list = people(v);
+  return list && list.map((row, index) => ({ ...row, look: lookOf(rec((v as unknown[])[index])?.look) }));
+}
+
 function people(v: unknown): { id: string; name: string }[] | null {
   if (!Array.isArray(v)) return null;
   const out: { id: string; name: string }[] = [];
@@ -124,9 +142,11 @@ function parseWire(raw: unknown): Wire | null {
   if (!m || typeof m.t !== "string") return null;
   switch (m.t) {
     case "hello":
-      return typeof m.name === "string" ? { t: "hello", name: cleanName(m.name) || "Player" } : null;
+      return typeof m.name === "string" ? { t: "hello", name: cleanName(m.name) || "Player", look: lookOf(m.look) } : null;
+    case "look":
+      return { t: "look", look: lookOf(m.look) };
     case "roster": {
-      const players = people(m.players);
+      const players = roster(m.players);
       return players ? { t: "roster", players } : null;
     }
     case "role":
@@ -250,7 +270,8 @@ export class OnlineRoom {
   private outgoing = new WeakSet<MediaConnection>();
   /** The last call each player sent us. Our next call names it, so they know we did not miss it. */
   private lastCall = new Map<string, string>();
-  private roster: { id: string; name: string }[] = [];
+  private look: Look = { outfit: "hoodie" };
+  private roster: Person[] = [];
   private flags = new Map<string, { cam: boolean; mic: boolean }>();
   private remotes = new Map<string, MediaStream>();
   private readyIds = new Set<string>();
@@ -307,7 +328,8 @@ export class OnlineRoom {
     return () => this.listeners.delete(fn);
   }
 
-  async create(name: string) {
+  async create(name: string, look: Look) {
+    this.look = look;
     this.name = cleanName(name) || "Host";
     this.isHost = true;
     this.attempt = 0;
@@ -318,7 +340,8 @@ export class OnlineRoom {
     await this.openHost();
   }
 
-  async join(name: string, code: string) {
+  async join(name: string, code: string, look: Look) {
+    this.look = look;
     this.name = cleanName(name) || "Player";
     this.code = roomCodeFrom(code);
     this.isHost = false;
@@ -341,7 +364,8 @@ export class OnlineRoom {
     }
   }
 
-  async resume(saved: { name: string; code: string; isHost: boolean; selfId: string }) {
+  async resume(saved: { name: string; code: string; isHost: boolean; selfId: string }, look: Look) {
+    this.look = look;
     this.name = cleanName(saved.name) || "Player";
     this.code = saved.code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4);
     this.selfId = saved.selfId;
@@ -361,6 +385,19 @@ export class OnlineRoom {
       this.hostGoneAt = Date.now();
       await this.rejoin();
     }
+  }
+
+  /** Characters can change until the game starts. */
+  setLook(look: Look) {
+    if (this.phase !== "lobby") return;
+    this.look = look;
+    if (this.isHost) this.dress(this.selfId, look);
+    else if (this.hostConn?.open) this.hostConn.send({ t: "look", look });
+  }
+
+  private dress(id: string, look: Look) {
+    this.roster = this.roster.map((p) => (p.id === id ? { ...p, look } : p));
+    this.broadcastRoster();
   }
 
   leave() {
@@ -617,7 +654,7 @@ export class OnlineRoom {
       if (this.isHost) {
         this.keepCode = true;
         this.code = id;
-        if (!this.roster.some((p) => p.id === id)) this.roster.unshift({ id, name: this.name });
+        if (!this.roster.some((p) => p.id === id)) this.roster.unshift({ id, name: this.name, look: this.look });
         this.status = "in-room";
         this.broadcastRoster();
         return;
@@ -645,7 +682,7 @@ export class OnlineRoom {
     this.hostId = this.code;
     old?.close();
     this.bindData(conn, true);
-    conn.on("open", () => conn.send({ t: "hello", name: this.name }));
+    conn.on("open", () => conn.send({ t: "hello", name: this.name, look: this.look }));
   }
 
   private onPeerError(type: string, peer: Peer) {
@@ -766,11 +803,15 @@ export class OnlineRoom {
         this.turnAway(from, { t: "full" });
         return;
       }
-      if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name } : p));
-      else this.roster.push({ id: from, name: msg.name });
+      if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name, look: msg.look } : p));
+      else this.roster.push({ id: from, name: msg.name, look: msg.look });
       this.broadcastRoster();
       if (this.phase !== "lobby") this.resendState(from);
       else this.send(from, { t: "phase", phase: "lobby" });
+      return;
+    }
+    if (msg.t === "look") {
+      if (this.isHost && this.phase === "lobby") this.dress(from, msg.look);
       return;
     }
     if (msg.t === "bye") {
@@ -1280,7 +1321,7 @@ export class OnlineRoom {
   }
 
   private broadcastRoster() {
-    this.broadcast({ t: "roster", players: this.roster.map((p) => ({ id: p.id, name: p.name })) });
+    this.broadcast({ t: "roster", players: this.roster.map((p) => ({ id: p.id, name: p.name, look: p.look })) });
     this.noteRoster();
     this.emit();
   }
@@ -1341,6 +1382,8 @@ export class OnlineRoom {
       return {
         id: p.id,
         name: p.name,
+        outfit: p.look.outfit,
+        want: p.look.hood,
         ready: this.readyIds.has(p.id),
         cam: flags.cam,
         mic: flags.mic,

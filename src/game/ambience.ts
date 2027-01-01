@@ -79,7 +79,7 @@ function bufferOf(audio: AudioContext, cue: Cue) {
 /** With motion turned off there is nothing to follow, so long soundtracks become a single chime. */
 const STILL: Partial<Record<Cue, Cue | null>> = {
   intro: null, hunt: null, step: null, drop: null, drift: null,
-  arrive: "ding", ride: "ding", opening: "ding", smoke: null, pick: "ding",
+  arrive: "ding", ride: "ding", opening: "ding", smoke: null, pick: "ding", swap: null,
 };
 
 /** Starts the sound of an animation. Returns a function that fades it out if the animation is cut short. */

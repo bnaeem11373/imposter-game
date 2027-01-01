@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { ALL_CUES, HUNT, INTRO, RATE, reelTicks, RIDE, samples, SMOKE, type Cue } from "./cues.ts";
+import { ALL_CUES, HUNT, INTRO, RATE, reelTicks, RIDE, samples, SMOKE, SWAP, type Cue } from "./cues.ts";
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const near = (a: number, b: number, gap: number, what: string) => assert.ok(Math.abs(a - b) <= gap, `${what}: ${a} vs ${b}`);
@@ -39,6 +39,7 @@ describe("sound follows the animations", () => {
     const hunt = number(/hunt-a ([\d.]+)s/);
     near(HUNT.length, hunt, 0.001, "hunt");
     near(HUNT.lock, 0.86 * hunt, 0.001, "lock");
+    near(SWAP.land, 0.5 * number(/animation: look-swap ([\d.]+)s/), 0.001, "new outfit lands");
     near(SMOKE.length, number(/veil-lift ([\d.]+)s/), 0.001, "smoke");
     near(SMOKE.word, 0.85 * number(/smoke-word ([\d.]+)s/), 0.01, "word");
   });
@@ -47,7 +48,7 @@ describe("sound follows the animations", () => {
     const hits: [Cue, number][] = [
       ["intro", INTRO.doors], ["intro", INTRO.letters],
       ["ride", RIDE.shut], ["ride", RIDE.open - 0.02], ["hunt", HUNT.lock], ["smoke", SMOKE.word],
-      ["crewWin", 0], ["imposterWin", 0], ["tick", 0], ["time", 0], ["drop", 0.34],
+      ["crewWin", 0], ["imposterWin", 0], ["tick", 0], ["time", 0], ["drop", 0.34], ["swap", SWAP.land],
     ];
     for (const [cue, at] of hits) assert.ok(jump(cue, at) > 1.25, `${cue} at ${at}: ${jump(cue, at).toFixed(2)}`);
   });
