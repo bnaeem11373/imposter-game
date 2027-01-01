@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { EllipsisVertical, Plus, Share, SquarePlus, X } from "lucide-react";
-import { GoogleButton } from "@/components/game/account-sheet";
+import { GoogleButton } from "@/components/game/friends-page";
 import { Hoodie } from "@/components/game/hoodie";
 import { play } from "@/game/ambience";
 import { HOODS, type OutfitId } from "@/game/hoodies";

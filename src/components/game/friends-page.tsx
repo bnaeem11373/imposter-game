@@ -1,17 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Copy, Pencil, UserPlus, X } from "lucide-react";
-import { Figure, FriendProfile, FriendRow, PickDot, SendButton, usePicks } from "@/components/game/friends";
-import type { Look } from "@/game/hoodies";
+import { Check, ChevronLeft, Copy, Pencil, Shirt, UserPlus, X } from "lucide-react";
+import { Figure, FriendCard, FriendProfile, FriendRow, SendButton, usePicks } from "@/components/game/friends";
+import { hoodOf, type Look } from "@/game/hoodies";
 import type { Account, Friend, Profile } from "@/components/game/use-account";
 import { cleanHandle, HANDLE_MAX, isHandle } from "@/game/handle";
 import { t, type Key, type Lang } from "@/game/i18n";
 import { cleanName } from "@/game/online-room";
 
+const CAST: Look[] = [{ outfit: "cat", hood: "violet" }, { outfit: "king", hood: "amber" }, { outfit: "pirate", hood: "pink" }];
 const FIELD = "min-h-12 w-full min-w-0 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary";
 const MAIN = "min-h-12 w-full rounded-card bg-primary px-4 text-base font-semibold text-bg disabled:opacity-40";
 const PLAIN = "min-h-12 w-full rounded-card border border-line px-4 text-sm font-semibold text-fg disabled:opacity-40";
 
-export function AccountSheet({ lang, account, look, onDress, onPlay, onJoin, onSignIn, onClose }: { lang: Lang; account: Account; look: Look; onDress: () => void; onPlay: (handles: string[]) => void; onJoin: (friend: Friend) => void; onSignIn: () => void; onClose: () => void }) {
+/** The third page of the home screen: you, your friends, and the way to call them into a room. */
+export function FriendsPage({ lang, account, look, onDress, onPlay, onJoin, onSignIn }: { lang: Lang; account: Account; look: Look; onDress: () => void; onPlay: (handles: string[]) => void; onJoin: (friend: Friend) => void; onSignIn: () => void }) {
   const [view, setView] = useState<"friends" | "edit" | "delete">("friends");
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,20 +26,31 @@ export function AccountSheet({ lang, account, look, onDress, onPlay, onJoin, onS
   }, [status, refresh]);
 
   const go = (next: typeof view) => { clearError(); setView(next); };
-  const title: Key = shown ? "profile" : status === "fresh" ? "createAccount" : status !== "ready" ? "account" : view === "edit" ? "editProfile" : view === "delete" ? "deleteAccount" : "friends";
+  const title: Key | null = shown ? "profile" : status === "fresh" ? "createAccount" : status !== "ready" || view === "friends" ? null : view === "edit" ? "editProfile" : "deleteAccount";
+  const back = status === "fresh" ? null : () => { clearError(); if (shown) setOpen(null); else setView(view === "delete" ? "edit" : "friends"); };
+  const list = status === "ready" && view === "friends" && !shown;
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
-      <div role="dialog" aria-modal="true" aria-label={t(lang, title)} className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+    <section aria-label={t(lang, "friends")} className="flex min-h-0 flex-1 flex-col">
+      {title ? (
+        <div className="mb-2 flex min-h-11 shrink-0 items-center gap-1">
+          {back ? <button type="button" aria-label={t(lang, "back")} className="-ms-2 grid size-11 shrink-0 place-items-center text-muted" onClick={back}><ChevronLeft className="size-6 rtl:-scale-x-100" /></button> : null}
           <h2 className="text-xl font-bold text-primary">{t(lang, title)}</h2>
-          <button type="button" aria-label={t(lang, "close")} className="-me-2 grid size-11 shrink-0 place-items-center text-muted" onClick={() => { clearError(); if (shown) setOpen(null); else onClose(); }}><X className="size-5" /></button>
         </div>
-
+      ) : null}
+      {status === "ready" && account.profile ? (
+        <div hidden={!list} className={list ? "flex min-h-0 flex-1 flex-col" : undefined}>
+          <Friends lang={lang} account={account} profile={account.profile} look={look} onDress={onDress} onEdit={() => go("edit")} onOpen={(handle) => { clearError(); setOpen(handle); }} onPlay={onPlay} onJoin={onJoin} />
+        </div>
+      ) : null}
+      <div hidden={list} className={list ? undefined : "min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none]"}>
         {status === "loading" ? <p className="py-6 text-center text-sm text-muted">{t(lang, "accountLoading")}</p> : null}
         {status === "out" ? (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm leading-relaxed text-fg">{t(lang, "accountWhy")}</p>
+          <div className="flex min-h-full flex-col justify-center gap-4">
+            <div className="friend-cast" aria-hidden>
+              {CAST.map((look) => <Figure key={look.outfit} look={look} />)}
+            </div>
+            <p className="text-center text-sm leading-relaxed text-fg">{t(lang, "accountWhy")}</p>
             <GoogleButton lang={lang} onSignIn={onSignIn} />
           </div>
         ) : null}
@@ -67,24 +80,19 @@ export function AccountSheet({ lang, account, look, onDress, onPlay, onJoin, onS
             </>
           ) : view === "delete" ? (
             <DeleteAccount lang={lang} account={account} onKeep={() => go("edit")} />
-          ) : (
-            <>
-              {shown ? (
-                <FriendProfile key={shown.handle} lang={lang} friend={shown} busy={busy} onInvite={() => onPlay([shown.handle])} onRemove={async () => {
-                  setBusy(true);
-                  await account.removeFriend(shown.handle);
-                  setBusy(false);
-                  setOpen(null);
-                }} />
-              ) : null}
-              <div hidden={!!shown}><Friends lang={lang} account={account} profile={account.profile} look={look} onDress={onDress} onEdit={() => go("edit")} onOpen={(handle) => { clearError(); setOpen(handle); }} onPlay={onPlay} onJoin={onJoin} /></div>
-            </>
-          )
+          ) : shown ? (
+            <FriendProfile key={shown.handle} lang={lang} friend={shown} busy={busy} onInvite={() => onPlay([shown.handle])} onRemove={async () => {
+              setBusy(true);
+              await account.removeFriend(shown.handle);
+              setBusy(false);
+              setOpen(null);
+            }} />
+          ) : null
         ) : null}
 
-        {error ? <p role="alert" className="mt-3 text-center text-sm text-danger">{t(lang, error)}</p> : null}
       </div>
-    </div>
+      {error ? <p role="alert" className="shrink-0 py-2 text-center text-sm text-danger">{t(lang, error)}</p> : null}
+    </section>
   );
 }
 
@@ -196,74 +204,77 @@ function Friends({ lang, account, profile, look, onDress, onEdit, onOpen, onPlay
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2 rounded-card border border-line bg-bg px-3 py-2">
-        <button type="button" aria-label={t(lang, "character")} onClick={onDress} className="look-button grid h-20 w-14 shrink-0 place-items-center"><Figure look={look} className="h-20" /></button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-bold"><bdi>{profile.name}</bdi></p>
-          <p dir="ltr" className="truncate text-sm text-primary rtl:text-right">@{profile.handle}</p>
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [scrollbar-width:none] [&>*]:shrink-0">
+        <div className="friend-me" style={{ ["--paint" as string]: hoodOf(look.hood ?? "cyan").hex }}>
+          <button type="button" aria-label={t(lang, "character")} onClick={onDress} className="look-button relative shrink-0">
+            <Figure look={look} className="h-28" />
+            <span className="absolute -end-3 bottom-0 grid size-7 place-items-center rounded-full border border-line bg-bg text-primary"><Shirt className="size-3.5" /></span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xl font-bold"><bdi>{profile.name}</bdi></p>
+            <p dir="ltr" className="truncate text-sm text-primary rtl:text-right">@{profile.handle}</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                aria-label={t(lang, "copyHandle")}
+                className="grid size-11 place-items-center rounded-card border border-line bg-bg text-muted"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(`@${profile.handle}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  } catch { /* the handle is on screen to read out */ }
+                }}
+              >
+                {copied ? <Check className="size-4 text-good" /> : <Copy className="size-4" />}
+              </button>
+              <button type="button" aria-label={t(lang, "editProfile")} className="grid size-11 place-items-center rounded-card border border-line bg-bg text-muted" onClick={onEdit}><Pencil className="size-4" /></button>
+            </div>
+          </div>
         </div>
-        <button
-          type="button"
-          aria-label={t(lang, "copyHandle")}
-          className="grid size-11 shrink-0 place-items-center text-muted"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(`@${profile.handle}`);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            } catch { /* the handle is on screen to read out */ }
-          }}
-        >
-          {copied ? <Check className="size-4 text-good" /> : <Copy className="size-4" />}
-        </button>
-        <button type="button" aria-label={t(lang, "editProfile")} className="grid size-11 shrink-0 place-items-center text-muted" onClick={onEdit}><Pencil className="size-4" /></button>
+
+        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (isHandle(draft) && !busy) void add(draft); }}>
+          <HandleField value={draft} label={t(lang, "friendHandle")} onChange={(next) => { account.clearError(); setNote(null); setDraft(next); }} />
+          <button type="submit" aria-label={t(lang, "addFriend")} disabled={busy || !isHandle(draft)} className="grid size-12 shrink-0 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><UserPlus className="size-5" /></button>
+        </form>
+        {note ? <p role="status" className="-mt-2 text-sm text-good">{t(lang, note)}</p> : null}
+
+        {asks.length > 0 ? (
+          <List title={t(lang, "friendRequests")}>
+            {asks.map((friend) => (
+              <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
+                <button type="button" disabled={busy} className="min-h-10 rounded-card bg-primary px-3 text-sm font-semibold text-bg disabled:opacity-40" onClick={() => void add(friend.handle)}>{t(lang, "accept")}</button>
+                <button type="button" disabled={busy} aria-label={`${t(lang, "decline")} @${friend.handle}`} className="grid size-10 place-items-center text-muted" onClick={() => void drop(friend.handle)}><X className="size-4" /></button>
+              </FriendRow>
+            ))}
+          </List>
+        ) : null}
+
+        <section>
+          <h3 className="mb-2 text-xs font-semibold text-muted">{t(lang, "friends")} · {pals.length}</h3>
+          {pals.length === 0 ? <p className="text-sm text-muted">{t(lang, "noFriends")}</p> : (
+            <ul className="grid grid-cols-2 gap-2">
+              {pals.map((friend) => (
+                <FriendCard key={friend.handle} lang={lang} friend={friend} on={picked.includes(friend.handle)} full={full} onOpen={() => onOpen(friend.handle)} onToggle={() => toggle(friend.handle)} onJoin={() => onJoin(friend)} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {waiting.length > 0 ? (
+          <List title={t(lang, "friendWaiting")}>
+            {waiting.map((friend) => (
+              <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
+                <button type="button" disabled={busy} className="min-h-10 px-2 text-sm text-muted" onClick={() => void drop(friend.handle)}>{t(lang, "cancel")}</button>
+              </FriendRow>
+            ))}
+          </List>
+        ) : null}
+        <button type="button" className="min-h-11 self-center px-4 text-sm text-muted" onClick={() => void account.signOut()}>{t(lang, "signOut")}</button>
       </div>
-
-      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (isHandle(draft) && !busy) void add(draft); }}>
-        <HandleField value={draft} label={t(lang, "friendHandle")} onChange={(next) => { account.clearError(); setNote(null); setDraft(next); }} />
-        <button type="submit" aria-label={t(lang, "addFriend")} disabled={busy || !isHandle(draft)} className="grid size-12 shrink-0 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><UserPlus className="size-5" /></button>
-      </form>
-      {note ? <p role="status" className="-mt-2 text-sm text-good">{t(lang, note)}</p> : null}
-
-      {asks.length > 0 ? (
-        <List title={t(lang, "friendRequests")}>
-          {asks.map((friend) => (
-            <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
-              <button type="button" disabled={busy} className="min-h-10 rounded-card bg-primary px-3 text-sm font-semibold text-bg disabled:opacity-40" onClick={() => void add(friend.handle)}>{t(lang, "accept")}</button>
-              <button type="button" disabled={busy} aria-label={`${t(lang, "decline")} @${friend.handle}`} className="grid size-10 place-items-center text-muted" onClick={() => void drop(friend.handle)}><X className="size-4" /></button>
-            </FriendRow>
-          ))}
-        </List>
-      ) : null}
-
-      <List title={`${t(lang, "friends")} · ${pals.length}`}>
-        {pals.length === 0 ? <li className="py-1 text-sm text-muted">{t(lang, "noFriends")}</li> : null}
-        {pals.map((friend) => (
-          <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
-            {friend.room ? <button type="button" className="min-h-10 shrink-0 rounded-card bg-primary px-3 text-sm font-semibold text-bg" onClick={() => onJoin(friend)}>{t(lang, "join")}</button> : null}
-            <PickDot lang={lang} friend={friend} on={picked.includes(friend.handle)} disabled={full && !picked.includes(friend.handle)} onToggle={() => toggle(friend.handle)} />
-          </FriendRow>
-        ))}
-      </List>
-
-      {waiting.length > 0 ? (
-        <List title={t(lang, "friendWaiting")}>
-          {waiting.map((friend) => (
-            <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
-              <button type="button" disabled={busy} className="min-h-10 px-2 text-sm text-muted" onClick={() => void drop(friend.handle)}>{t(lang, "cancel")}</button>
-            </FriendRow>
-          ))}
-        </List>
-      ) : null}
-
-      {pals.length > 0 ? (
-        <div className="friend-send">
-          <SendButton lang={lang} count={picked.length} onSend={() => onPlay(picked)} />
-        </div>
-      ) : null}
-      <button type="button" className={PLAIN} onClick={() => void account.signOut()}>{t(lang, "signOut")}</button>
-    </div>
+      {pals.length > 0 ? <div className="shrink-0 pt-2"><SendButton lang={lang} count={picked.length} onSend={() => onPlay(picked)} /></div> : null}
+    </>
   );
 }
 

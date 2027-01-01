@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Shirt, Sun, UserPlus, UserRound, Users, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Music, Plus, Settings, Share, Shirt, Sun, UserPlus, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
@@ -8,7 +8,7 @@ import { keepLookFor, keepMyLook, lookFor, myLook } from "@/game/looks";
 import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
 import { hasSavedSession, isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
 import { CharacterSheet } from "@/components/game/character-sheet";
-import { AccountSheet } from "@/components/game/account-sheet";
+import { FriendsPage } from "@/components/game/friends-page";
 import { useAccount, type Friend } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { HomeGuide, isIphone } from "@/components/game/home-guide";
@@ -324,7 +324,7 @@ export function GameApp() {
   const [splash, setSplash] = useState(true);
   const [splashOut, setSplashOut] = useState(false);
   const [door, setDoor] = useState<"wait" | "tap" | "open">("wait");
-  const [mode, setMode] = useState<"local" | "online">("local");
+  const [mode, setMode] = useState<"local" | "online" | "friends">("local");
   const [players, setPlayers] = useState<Crew[]>([]);
   const [draft, setDraft] = useState("");
   const [k, setK] = useState<1 | 2>(1);
@@ -347,7 +347,6 @@ export function GameApp() {
   const [canPrompt, setCanPrompt] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [effectsVol, setEffectsVol] = useState(1);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [mine, setMine] = useState<Look>({ outfit: "hoodie" });
   /** Whose character is being dressed: a player on this phone, or your own online one. */
   const [dressing, setDressing] = useState<{ name: string } | "me" | null>(null);
@@ -407,8 +406,12 @@ export function GameApp() {
   }, [door]);
 
   useEffect(() => {
-    if (account.returned) setAccountOpen(true);
-  }, [account.returned]);
+    if (!account.returned) return;
+    // Back from Google. With a room code in hand the room comes first, unless the account still has to be made.
+    setMode(account.status === "ready" && code ? "online" : "friends");
+    // Only a change of account moves the page, not typing a code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account.returned, account.status]);
 
   const accountName = account.profile?.name;
   useEffect(() => {
@@ -493,6 +496,12 @@ export function GameApp() {
     setEffectsVol(level);
     localStorage.setItem("imposterEffectsVol", String(level));
     setEffectsVolume(level);
+  }
+
+  /** Off keeps the old level, so on brings it back. */
+  function flip(key: string, level: number, normal: number, change: (level: number) => void) {
+    if (level > 0) localStorage.setItem(`${key}Last`, String(level));
+    change(level > 0 ? 0 : savedLevel(`${key}Last`, normal) || normal);
   }
 
   function changeVoice(level: number) {
@@ -686,7 +695,7 @@ export function GameApp() {
   }, [accountStatus, ownProfile, mine, playing, saveLook]);
 
   const atHome = !splash && !local && !(snap && snap.status !== "error");
-  const greeting = atHome && !accountOpen && !dressing && !rulesOpen && !settingsOpen && !catOpen && account.status !== "loading" && !(greet === "tip" && account.status !== "out") ? greet : null;
+  const greeting = atHome && mode !== "friends" && !dressing && !rulesOpen && !settingsOpen && !catOpen && account.status !== "loading" && !(greet === "tip" && account.status !== "out") ? greet : null;
   const showGuide = guide ?? greeting;
 
   // Friends are looked up while you could still answer them.
@@ -726,14 +735,12 @@ export function GameApp() {
   }, [shut, snap?.status, invited, endInvites]);
 
   const playWith = (handles: string[]) => {
-    setAccountOpen(false);
     setMode("online");
     setCalling(handles);
     online.create(remember(name) || remember(account.profile?.name ?? "") || "Host");
   };
   const joinFriend = (friend: Friend) => {
     if (!friend.room) return;
-    setAccountOpen(false);
     setMode("online");
     setCode(friend.room);
     online.join(remember(name) || remember(account.profile?.name ?? "") || "Player", friend.room);
@@ -769,13 +776,17 @@ export function GameApp() {
 
       {!local && !(snap && snap.status !== "error") && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="mb-2 shrink-0 pe-24">
-            <h1 dir="ltr" className="text-3xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
+          <header className="mb-2 shrink-0 pe-14">
+            <h1 dir="ltr" className="rtl:text-right text-3xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
-          <div className="mb-2 grid shrink-0 grid-cols-2 gap-2">
-            <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "local" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("local")}>{t(lang, "onePhone")}</button>
-            <button type="button" className={`min-h-12 rounded-card text-base font-semibold ${mode === "online" ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode("online")}>{t(lang, "online")}</button>
+          <div className="mb-2 grid shrink-0 grid-cols-3 gap-1.5">
+            {(["local", "online", "friends"] as const).map((tab) => (
+              <button key={tab} type="button" aria-current={mode === tab ? "page" : undefined} className={`relative min-h-12 min-w-0 rounded-card px-1 text-sm font-semibold ${mode === tab ? "bg-primary text-bg" : "border border-line bg-surface text-muted"}`} onClick={() => setMode(tab)}>
+                {t(lang, tab === "local" ? "onePhone" : tab)}
+                {tab === "friends" && account.friends.some((friend) => friend.state === "asked_me" || friend.room) ? <span className="absolute -end-1 -top-1 size-3.5 rounded-full border-2 border-bg bg-danger" /> : null}
+              </button>
+            ))}
           </div>
 
           {mode === "local" ? (
@@ -813,6 +824,8 @@ export function GameApp() {
               {!readyLocal && <p className="text-center text-xs text-muted">{Object.keys(map).length === 0 ? t(lang, "pickCategory") : t(lang, "needPlayers", { n: min })}</p>}
               <Btn disabled={!readyLocal} onClick={startLocal}>{t(lang, "startGame")}</Btn>
             </section>
+          ) : mode === "friends" ? (
+            <FriendsPage lang={lang} account={account} look={mine} onDress={() => setDressing("me")} onPlay={playWith} onJoin={joinFriend} onSignIn={signIn} />
           ) : (
             <section className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden">
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
@@ -834,7 +847,7 @@ export function GameApp() {
             </section>
           )}
 
-          <div className="flex shrink-0 flex-col gap-2 pt-2">
+          <div hidden={mode === "friends"} className={mode === "friends" ? undefined : "flex shrink-0 flex-col gap-2 pt-2"}>
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
             {!installed && <Btn tone="ghost" onClick={() => setGuide("steps")}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
@@ -946,14 +959,20 @@ export function GameApp() {
               <span>{t(lang, "darkMode")}</span>
               {dim ? <Moon className="size-4 text-primary" /> : <Sun className="size-4 text-muted" />}
             </button>
-            <label className="mb-4 block text-sm">
-              <span className="mb-2 flex justify-between"><span>{t(lang, "musicVolume")}</span><span className="text-muted">{Math.round(musicVol * 100)}</span></span>
-              <input type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => changeMusic(Number(e.target.value) / 100)} className="w-full accent-[var(--color-primary)]" />
-            </label>
-            <label className="mb-4 block text-sm">
-              <span className="mb-2 flex justify-between"><span>{t(lang, "effectsVolume")}</span><span className="text-muted">{Math.round(effectsVol * 100)}</span></span>
-              <input type="range" min={0} max={100} value={Math.round(effectsVol * 100)} onChange={(e) => changeEffects(Number(e.target.value) / 100)} onPointerUp={() => play("ding")} className="w-full accent-[var(--color-primary)]" />
-            </label>
+            <div className="mb-4 text-sm">
+              <button type="button" role="switch" aria-checked={musicVol > 0} className="flex min-h-11 w-full items-center justify-between gap-3 text-start" onClick={() => { flip("imposterMusicVol", musicVol, 0.35, changeMusic); }}>
+                <span className="flex items-center gap-2 font-semibold">{musicVol > 0 ? <Music className="size-4 text-primary" /> : <Music className="size-4 text-muted" />}{t(lang, "musicVolume")}</span>
+                <span className="switch" aria-hidden />
+              </button>
+              {musicVol > 0 ? <input type="range" aria-label={t(lang, "musicVolume")} min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => changeMusic(Number(e.target.value) / 100)} className="mt-1 w-full accent-[var(--color-primary)]" /> : null}
+            </div>
+            <div className="mb-4 text-sm">
+              <button type="button" role="switch" aria-checked={effectsVol > 0} className="flex min-h-11 w-full items-center justify-between gap-3 text-start" onClick={() => { flip("imposterEffectsVol", effectsVol, 1, changeEffects); if (effectsVol === 0) play("ding"); }}>
+                <span className="flex items-center gap-2 font-semibold">{effectsVol > 0 ? <Volume2 className="size-4 text-primary" /> : <VolumeX className="size-4 text-muted" />}{t(lang, "effectsVolume")}</span>
+                <span className="switch" aria-hidden />
+              </button>
+              {effectsVol > 0 ? <input type="range" aria-label={t(lang, "effectsVolume")} min={0} max={100} value={Math.round(effectsVol * 100)} onChange={(e) => changeEffects(Number(e.target.value) / 100)} onPointerUp={() => play("ding")} className="mt-1 w-full accent-[var(--color-primary)]" /> : null}
+            </div>
             {voiceWorks && (
               <label className="mb-4 block text-sm">
                 <span className="mb-2 flex justify-between"><span>{t(lang, "playerVolume")}</span><span className="text-muted">{Math.round(voiceVol * 100)}</span></span>
@@ -965,18 +984,7 @@ export function GameApp() {
         </div>
       )}
 
-      {accountOpen && (
-        <AccountSheet lang={lang} account={account} look={mine} onDress={() => { setAccountOpen(false); setDressing("me"); }} onPlay={playWith} onJoin={joinFriend} onSignIn={signIn} onClose={() => setAccountOpen(false)} />
-      )}
-
-      {!splash && !local && !(snap && snap.status !== "error") && (
-        <button type="button" aria-label={t(lang, account.status === "ready" ? "friends" : "account")} className="fixed top-[calc(max(0.75rem,env(safe-area-inset-top))+0.35rem)] end-[4.25rem] z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setAccountOpen(true)}>
-          {account.status === "ready" ? <Users className="size-4" /> : <UserRound className="size-4" />}
-          {account.friends.some((friend) => friend.state === "asked_me") && <span className="absolute end-0 top-0 size-3 rounded-full bg-danger" />}
-        </button>
-      )}
-
-      {atHome && account.status === "ready" && !showGuide && !accountOpen && !dressing && !rulesOpen && !settingsOpen && !catOpen && <FriendNews lang={lang} account={account} onJoin={joinFriend} />}
+      {atHome && account.status === "ready" && !showGuide && mode !== "friends" && !dressing && !rulesOpen && !settingsOpen && !catOpen && <FriendNews lang={lang} account={account} onJoin={joinFriend} />}
 
       {inviteOpen && roomCode && (
         <InviteSheet

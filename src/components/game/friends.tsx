@@ -30,6 +30,21 @@ export function FriendRow({ friend, onOpen, children }: { friend: Friend; onOpen
   );
 }
 
+/** A friend on the friends page: tap for the profile, tick to invite. */
+export function FriendCard({ lang, friend, on, full, onOpen, onToggle, onJoin }: { lang: Lang; friend: Friend; on: boolean; full: boolean; onOpen: () => void; onToggle: () => void; onJoin: () => void }) {
+  return (
+    <li className={`relative flex min-w-0 flex-col rounded-card border bg-surface ${on || friend.room ? "border-primary" : "border-line"}`}>
+      <button type="button" className="flex min-w-0 flex-1 flex-col items-center px-2 pb-2 pt-3" onClick={onOpen}>
+        <Figure look={friend.look} className="h-24" />
+        <span className="mt-1 block max-w-full truncate text-sm font-semibold"><bdi>{friend.name}</bdi></span>
+        <span dir="ltr" className="block max-w-full truncate text-xs text-muted">@{friend.handle}</span>
+      </button>
+      <span className="absolute end-0 top-0"><PickDot lang={lang} friend={friend} on={on} disabled={full && !on} onToggle={onToggle} /></span>
+      {friend.room ? <button type="button" className="m-2 mt-0 min-h-10 rounded-card bg-primary text-sm font-semibold text-bg" onClick={onJoin}>{t(lang, "join")}</button> : null}
+    </li>
+  );
+}
+
 export function PickDot({ lang, friend, on, disabled, onToggle }: { lang: Lang; friend: Friend; on: boolean; disabled: boolean; onToggle: () => void }) {
   return (
     <button type="button" aria-pressed={on} disabled={disabled} aria-label={`${t(lang, "invite")} @${friend.handle}`} className="grid size-11 shrink-0 place-items-center disabled:opacity-40" onClick={onToggle}>
