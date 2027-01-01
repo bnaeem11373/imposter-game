@@ -714,11 +714,23 @@ html[lang="ar"] .text-xl {
   background: #05080e;
   box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.55);
 }
+.lift-seen { padding-bottom: 0; overflow-y: auto; }
+.lift-seen > * { flex-shrink: 0; }
+.lift-seen .lift-car { min-height: 9rem; flex-shrink: 1; }
+/* Two rows of hoodies always fit the car, however short the phone is. */
+.lift-car { container-type: size; }
+.lift-stacked :is(.hood-bob, .hood-step) svg { max-height: calc((100cqh - 5.6rem) / 2); }
 .lift-compact .lift-car {
   height: auto;
   min-height: 14rem;
   flex: 1;
 }
+.lift-reveal .lift-car { min-height: 11rem; }
+.lift-reveal.lift-compact { overflow-y: auto; }
+.lift-reveal.lift-compact > :not(.lift-car) { flex-shrink: 0; }
+.lift-role .lift-car { min-height: 7rem; }
+.lift-role :is(.hood-bob, .hood-step) svg { max-height: calc(100cqh - 3.6rem); }
+html:is([lang="ur"], [lang="ar"]) .lift-compact .secret-word { line-height: 1.9; padding-block: 0; }
 .lift-compact .lift-floor { font-size: 2rem; }
 .lift-compact .secret-word { font-size: 2.2rem; }
 .lift-hall,

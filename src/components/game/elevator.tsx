@@ -46,7 +46,7 @@ export function Elevator({
   }, [phase, seen.length]);
 
   return (
-    <section className={`lift lift-floor-gap flex min-h-0 flex-1 flex-col ${pose}`}>
+    <section className={`lift lift-floor-gap flex min-h-0 flex-1 flex-col ${pose} ${phase === "seen" ? "lift-seen" : ""}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{floor}</span>
         <span className="lift-floor-label">FL</span>
@@ -192,13 +192,13 @@ export function RevealLift({
         <span className="lift-frame" />
       </div>
       {open ? (
-        <div className="mt-3 text-center">
+        <div className={`${compact ? "mt-2" : "mt-3"} text-center`}>
           <div className={`role-flip rounded-card border bg-surface text-center ${crewWins ? "border-good" : "border-danger"} ${compact ? "px-3 py-2" : "px-4 py-4"}`}>
-            <p className="track-label text-xs text-muted">{wordLabel}</p>
+            {compact ? null : <p className="track-label text-xs text-muted">{wordLabel}</p>}
             <p dir="auto" className="secret-word mt-1">{word}</p>
-            <p className="mt-2 text-sm text-primary">{category}</p>
+            <p className={`${compact ? "" : "mt-2"} text-sm text-primary`}>{category}</p>
           </div>
-          {children ? <div className="mt-3">{children}</div> : null}
+          {children ? <div className={compact ? "mt-2" : "mt-3"}>{children}</div> : null}
         </div>
       ) : null}
     </section>
@@ -235,7 +235,7 @@ export function RoleLift({
   }, [floor]);
 
   return (
-    <section className={`lift lift-compact flex min-h-0 flex-1 flex-col ${open ? "lift-open lift-reveal" : ""}`}>
+    <section className={`lift lift-compact lift-role flex min-h-0 flex-1 flex-col ${open ? "lift-open lift-reveal" : ""}`}>
       <div className="lift-readout" dir="ltr">
         <span className="lift-floor">{String(floor).padStart(2, "0")}</span>
         <span className="lift-floor-label">FL</span>

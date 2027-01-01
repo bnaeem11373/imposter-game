@@ -7,7 +7,7 @@ Pass-the-phone and online party game. Crew members get a secret word. Imposters 
 ## Play
 
 - One phone: add names, pass the phone, reveal each role, discuss, vote.
-- Online: the host shares a room link. Camera and mic are optional. A portrait shows when the camera is off.
+- Online: the host shares a 4-character room code. Camera and mic are optional. A portrait shows when the camera is off.
 - Languages: English, Urdu, and Arabic.
 
 ## Run it locally

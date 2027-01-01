@@ -1,4 +1,4 @@
-import type { DataConnection, MediaConnection, Peer } from "peerjs";
+import type { CallOption, DataConnection, MediaConnection, Peer } from "peerjs";
 import { shuffle, tallyVotes } from "./rules";
 import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
 
@@ -54,12 +54,15 @@ export type StartOpts = { k: 1 | 2; discussMs: number; categories: Record<string
 type Wire =
   | { t: "hello"; name: string }
   | { t: "roster"; players: { id: string; name: string }[] }
-  | { t: "role"; kind: "imposter" | "crew"; category: string; k: 1 | 2 }
+  | { t: "role"; kind: "imposter" | "crew"; category: string; k: 1 | 2; round?: number; again?: boolean }
+  | { t: "need-word" }
+  | { t: "share-word"; id: string }
+  | { t: "bye" }
   | { t: "deal"; category: string; words: string[]; crewIds: string[] }
   | { t: "secret"; word: string }
   | { t: "ready" }
   | { t: "ready-set"; ids: string[] }
-  | { t: "phase"; phase: "discuss" | "vote" | "lobby"; remainingMs?: number; notice?: "left"; firstId?: string }
+  | { t: "phase"; phase: "discuss" | "vote" | "lobby"; remainingMs?: number; notice?: "left"; firstId?: string; picks?: string[] }
   | { t: "vote"; picks: string[] }
   | { t: "progress"; votesIn: number; voters: number }
   | {
@@ -127,7 +130,20 @@ function parseWire(raw: unknown): Wire | null {
     }
     case "role":
       if ((m.kind !== "imposter" && m.kind !== "crew") || typeof m.category !== "string" || typeof m.k !== "number") return null;
-      return { t: "role", kind: m.kind, category: m.category, k: m.k === 2 ? 2 : 1 };
+      return {
+        t: "role",
+        kind: m.kind,
+        category: m.category,
+        k: m.k === 2 ? 2 : 1,
+        round: typeof m.round === "number" ? m.round : undefined,
+        again: m.again === true,
+      };
+    case "need-word":
+      return { t: "need-word" };
+    case "share-word":
+      return typeof m.id === "string" && m.id ? { t: "share-word", id: m.id } : null;
+    case "bye":
+      return { t: "bye" };
     case "deal": {
       const words = strs(m.words);
       const crewIds = strs(m.crewIds);
@@ -150,6 +166,7 @@ function parseWire(raw: unknown): Wire | null {
         remainingMs: typeof m.remainingMs === "number" ? m.remainingMs : undefined,
         notice: m.notice === "left" ? "left" : undefined,
         firstId: typeof m.firstId === "string" ? m.firstId : undefined,
+        picks: strs(m.picks) ?? undefined,
       };
     case "vote": {
       const picks = strs(m.picks);
@@ -195,6 +212,16 @@ async function loadPeer(): Promise<PeerCtor> {
 
 const BROKERS = ["1.peerjs.com", "0.peerjs.com"];
 
+/** How long guests keep looking for a host who vanished without saying goodbye. */
+const HOST_PATIENCE_MS = 60_000;
+const HOST_REDIAL_MS = 8_000;
+const LOST_LINK_MS = 8_000;
+const CALL_ANSWER_MS = 8_000;
+const CALL_RETRY_MS = 1_500;
+
+/** Always negotiate both directions, so whoever answers can send a camera the caller does not have. */
+const CALL_OPTIONS = { constraints: { offerToReceiveAudio: true, offerToReceiveVideo: true } };
+
 function peerOpts(host: string) {
   return {
     host,
@@ -219,6 +246,9 @@ export class OnlineRoom {
   private conns = new Map<string, DataConnection>();
   private extra = new Map<string, DataConnection>();
   private links = new Map<string, MediaConnection>();
+  private outgoing = new WeakSet<MediaConnection>();
+  /** The last call each player sent us. Our next call names it, so they know we did not miss it. */
+  private lastCall = new Map<string, string>();
   private roster: { id: string; name: string }[] = [];
   private flags = new Map<string, { cam: boolean; mic: boolean }>();
   private remotes = new Map<string, MediaStream>();
@@ -229,6 +259,8 @@ export class OnlineRoom {
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private hostGoneTimer: ReturnType<typeof setTimeout> | null = null;
+  private hostGoneAt: number | null = null;
+  private brokersTried = 1;
   private pendingDrops = new Map<string, ReturnType<typeof setTimeout>>();
   private closed = false;
   private opened = false;
@@ -263,7 +295,8 @@ export class OnlineRoom {
   private dealtWord: string | null = null;
   private category = "";
   private expected: string[] = [];
-  private isDealer = false;
+  private round = 0;
+  private earlyWord: string | null = null;
   private seenVotes = 0;
   private seenVoters = 0;
 
@@ -323,7 +356,10 @@ export class OnlineRoom {
       return;
     }
     if (saved.isHost) await this.openHost(this.code);
-    else await this.rejoin();
+    else {
+      this.hostGoneAt = Date.now();
+      await this.rejoin();
+    }
   }
 
   leave() {
@@ -334,8 +370,11 @@ export class OnlineRoom {
     this.clearConnectTimer();
     this.clearDrops();
     this.stopStream();
-    this.peer?.destroy();
+    if (this.isHost) this.broadcast({ t: "bye" });
+    else if (this.hostConn?.open) this.hostConn.send({ t: "bye" });
+    const peer = this.peer;
     this.peer = null;
+    setTimeout(() => peer?.destroy(), 300);
   }
 
   async setMic(on: boolean) {
@@ -366,7 +405,7 @@ export class OnlineRoom {
     this.dealerId = dealerId;
     this.category = category;
     this.dealtWord = null;
-    this.isDealer = dealerId === this.selfId;
+    this.round = Date.now();
     this.readyIds.clear();
     this.votes.clear();
     this.myVote = null;
@@ -378,9 +417,9 @@ export class OnlineRoom {
     for (const id of ids) {
       const kind = imposterIds.includes(id) ? "imposter" : "crew";
       if (id === this.selfId) this.role = { kind, category, word: null };
-      else this.send(id, { t: "role", kind, category, k: opts.k });
+      else this.send(id, { t: "role", kind, category, k: opts.k, round: this.round });
     }
-    if (this.isDealer) this.deal(words, category, crewIds);
+    if (dealerId === this.selfId) this.deal(words, category, crewIds);
     else this.send(dealerId, { t: "deal", category, words, crewIds });
     this.emit();
   }
@@ -481,7 +520,7 @@ export class OnlineRoom {
   }
 
   private beginRecover() {
-    if (this.closed || this.recovering || !this.keepCode) return;
+    if (this.dead() || this.recovering || !this.keepCode) return;
     if (this.peer && this.opened && !this.peer.destroyed && !this.peer.disconnected) return;
     this.recovering = true;
     this.keepCode = true;
@@ -519,13 +558,23 @@ export class OnlineRoom {
   }
 
   private onVisible = () => {
-    if (this.closed || document.visibilityState === "hidden") return;
+    if (this.dead() || document.visibilityState === "hidden") return;
     this.beginRecover();
+    if (!this.isHost && this.hostConn && !this.hostConn.open && this.status === "in-room") this.noteHostGone();
   };
 
-  private clearDrops() {
+  private dead() {
+    return this.closed || this.status === "error";
+  }
+
+  private clearHostGone() {
     if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
     this.hostGoneTimer = null;
+    this.hostGoneAt = null;
+  }
+
+  private clearDrops() {
+    this.clearHostGone();
     for (const timer of this.pendingDrops.values()) clearTimeout(timer);
     this.pendingDrops.clear();
   }
@@ -549,6 +598,10 @@ export class OnlineRoom {
     const peer = this.peer;
     this.peer = null;
     this.opened = false;
+    this.links.clear();
+    this.lastCall.clear();
+    this.remotes.clear();
+    this.extra.clear();
     peer?.destroy();
   }
 
@@ -559,20 +612,19 @@ export class OnlineRoom {
       this.clearConnectTimer();
       this.opened = true;
       this.recovering = false;
-      this.keepCode = true;
       this.selfId = id;
       if (this.isHost) {
+        this.keepCode = true;
         this.code = id;
         if (!this.roster.some((p) => p.id === id)) this.roster.unshift({ id, name: this.name });
         this.status = "in-room";
         this.broadcastRoster();
         return;
       }
-      const conn = peer.connect(this.code, { reliable: true, serialization: "json" });
-      this.hostConn = conn;
-      this.hostId = this.code;
-      this.bindData(conn, true);
-      conn.on("open", () => conn.send({ t: "hello", name: this.name }));
+      if (this.keepCode && !this.hostGoneAt) this.hostGoneAt = Date.now();
+      this.dialHost(peer);
+      if (this.hostGoneAt) this.armRedial(HOST_REDIAL_MS);
+      else this.armConnectTimeout(20000);
     });
     peer.on("connection", (conn) => this.bindData(conn, false));
     peer.on("call", (call) => this.onCall(call));
@@ -584,13 +636,24 @@ export class OnlineRoom {
     peer.on("error", (err) => this.onPeerError(err.type, peer));
   }
 
+  private dialHost(peer: Peer) {
+    const old = this.hostConn;
+    const conn = peer.connect(this.code, { reliable: true, serialization: "json" });
+    if (!conn) return;
+    this.hostConn = conn;
+    this.hostId = this.code;
+    old?.close();
+    this.bindData(conn, true);
+    conn.on("open", () => conn.send({ t: "hello", name: this.name }));
+  }
+
   private onPeerError(type: string, peer: Peer) {
     if (this.closed || peer !== this.peer) return;
     if (!this.opened && type === "unavailable-id" && this.keepCode && this.attempt < 8) {
       this.attempt += 1;
       this.dropPeer();
       setTimeout(() => {
-        if (this.closed) return;
+        if (this.dead()) return;
         if (this.isHost) void this.openHost(this.code);
         else void this.rejoin();
       }, 1500);
@@ -607,13 +670,23 @@ export class OnlineRoom {
       this.rotateBroker();
       this.dropPeer();
       setTimeout(() => {
-        if (this.closed) return;
+        if (this.dead()) return;
         if (this.isHost) void this.openHost(this.keepCode ? this.code : undefined);
         else void this.rejoin();
       }, 400);
       return;
     }
     if (this.recovering) return;
+    if (type === "peer-unavailable" && this.hostGoneAt) return;
+    if (type === "peer-unavailable" && this.opened && !this.isHost && this.status === "connecting" && this.brokersTried < BROKERS.length) {
+      /* the host may have landed on the other room server */
+      this.brokersTried += 1;
+      this.rotateBroker();
+      this.selfId = "";
+      this.dropPeer();
+      void this.rejoin();
+      return;
+    }
     if (!this.opened || this.status === "connecting") {
       this.fail(type === "peer-unavailable" || !this.isHost ? "join" : "room");
       return;
@@ -627,7 +700,14 @@ export class OnlineRoom {
 
   private bindData(conn: DataConnection, hostLink: boolean) {
     conn.on("data", (raw) => this.onData(conn.peer, raw));
+    /* A phone that dies or loses signal never closes its side. Browsers can sit on "disconnected" forever. */
+    let lost: ReturnType<typeof setTimeout> | null = null;
+    conn.on("iceStateChanged", (state) => {
+      if (lost) clearTimeout(lost);
+      lost = state === "disconnected" || state === "failed" ? setTimeout(() => conn.close(), LOST_LINK_MS) : null;
+    });
     conn.on("close", () => {
+      if (lost) clearTimeout(lost);
       if (this.isHost) {
         if (this.conns.get(conn.peer) === conn) this.dropPlayer(conn.peer);
         return;
@@ -639,45 +719,74 @@ export class OnlineRoom {
     else if (!hostLink) this.extra.set(conn.peer, conn);
   }
 
+  /** The link to the host broke. Keep redialing, then say so instead of waiting forever. */
   private noteHostGone() {
-    if (this.hostGoneTimer || this.closed) return;
+    if (this.hostGoneAt || this.dead() || !this.keepCode) return;
+    this.hostGoneAt = Date.now();
+    this.armRedial(1200);
+  }
+
+  private armRedial(ms: number) {
+    if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
     this.hostGoneTimer = setTimeout(() => {
       this.hostGoneTimer = null;
-      if (this.closed || (this.hostConn?.open && this.status === "in-room")) return;
-      this.beginRecover();
-    }, 1200);
+      if (this.dead() || !this.hostGoneAt) return;
+      if (Date.now() - this.hostGoneAt > HOST_PATIENCE_MS) return this.fail("host");
+      const peer = this.peer;
+      if (!peer || !this.opened || peer.destroyed || peer.disconnected) this.beginRecover();
+      else {
+        this.status = "connecting";
+        this.dialHost(peer);
+        this.emit();
+      }
+      this.armRedial(HOST_REDIAL_MS);
+    }, ms);
+  }
+
+  /** Let the refusal reach them before the line closes. */
+  private turnAway(id: string, msg: Wire) {
+    const conn = this.conns.get(id);
+    this.send(id, msg);
+    this.conns.delete(id);
+    setTimeout(() => conn?.close(), 500);
   }
 
   private onData(from: string, raw: unknown) {
     const msg = parseWire(raw);
-    if (!msg || this.closed) return;
+    if (!msg || this.dead()) return;
     if (msg.t === "hello" && this.isHost) {
       this.cancelDrop(from);
       const returning = this.roster.some((p) => p.id === from);
       if (!returning && this.phase !== "lobby") {
-        this.send(from, { t: "busy" });
-        this.conns.get(from)?.close();
-        this.conns.delete(from);
+        this.turnAway(from, { t: "busy" });
         return;
       }
       if (!returning && this.roster.length >= MAX_PLAYERS) {
-        this.send(from, { t: "full" });
-        this.conns.get(from)?.close();
-        this.conns.delete(from);
+        this.turnAway(from, { t: "full" });
         return;
       }
       if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name } : p));
       else this.roster.push({ id: from, name: msg.name });
       this.broadcastRoster();
       if (this.phase !== "lobby") this.resendState(from);
+      else this.send(from, { t: "phase", phase: "lobby" });
+      return;
+    }
+    if (msg.t === "bye") {
+      if (!this.isHost) {
+        if (from === this.hostId) this.fail("host");
+        return;
+      }
+      this.cancelDrop(from);
+      this.conns.delete(from);
+      this.removePlayer(from);
       return;
     }
     if (msg.t === "full") return this.fail("full");
     if (msg.t === "busy") return this.fail("busy");
     if (msg.t === "roster") {
       this.clearConnectTimer();
-      if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
-      this.hostGoneTimer = null;
+      this.clearHostGone();
       this.recovering = false;
       this.opened = true;
       this.keepCode = true;
@@ -689,7 +798,11 @@ export class OnlineRoom {
     }
     if (msg.t === "role") {
       this.k = msg.k;
-      this.role = { kind: msg.kind, category: msg.category, word: null };
+      const known = msg.round && msg.round === this.round ? this.role?.word : null;
+      this.round = msg.round ?? 0;
+      this.role = { kind: msg.kind, category: msg.category, word: msg.kind === "crew" ? (known ?? this.earlyWord) : null };
+      this.earlyWord = null;
+      if (msg.again && msg.kind === "crew" && !this.role.word) this.hostConn?.send({ t: "need-word" });
       this.phase = "roles";
       this.myVote = null;
       this.results = null;
@@ -699,14 +812,22 @@ export class OnlineRoom {
     }
     if (msg.t === "deal") {
       if (this.role?.kind !== "crew") return;
-      this.isDealer = true;
       this.deal(msg.words, msg.category, msg.crewIds);
       return;
     }
     if (msg.t === "secret") {
+      if (!this.role) this.earlyWord = msg.word;
       if (this.role?.kind !== "crew" || this.role.word) return;
       this.role = { ...this.role, word: msg.word };
       this.emit();
+      return;
+    }
+    if (msg.t === "need-word" && this.isHost) return this.resendWord(from);
+    if (msg.t === "share-word") {
+      if (from !== this.hostId || this.role?.kind !== "crew" || !this.role.word) return;
+      this.extra.get(msg.id)?.close();
+      this.extra.delete(msg.id);
+      this.openDirect(msg.id, { t: "secret", word: this.role.word });
       return;
     }
     if (msg.t === "ready" && this.isHost) return this.noteReady(from);
@@ -728,7 +849,7 @@ export class OnlineRoom {
         this.phase = "vote";
         this.discussEndsAt = null;
         this.firstId = null;
-        this.myVote = null;
+        this.myVote = msg.picks?.length ? msg.picks : null;
       }
       this.emit();
       return;
@@ -748,11 +869,14 @@ export class OnlineRoom {
       return;
     }
     if (msg.t === "request-reveal") {
-      if (this.isDealer && this.dealtWord) this.hostConn?.send({ t: "reveal-word", word: this.dealtWord });
+      if (from === this.hostId && this.role?.kind === "crew" && this.role.word) this.hostConn?.send({ t: "reveal-word", word: this.role.word });
       return;
     }
     if (msg.t === "reveal-word") {
-      if (this.isHost) this.broadcast({ t: "reveal-word", word: msg.word });
+      if (this.isHost) {
+        if (!this.results || this.results.word || !this.crewIds.includes(from)) return;
+        this.broadcast({ t: "reveal-word", word: msg.word });
+      }
       if (this.results) this.results = { ...this.results, word: msg.word };
       this.emit();
       return;
@@ -783,6 +907,10 @@ export class OnlineRoom {
     this.readyIds.add(id);
     this.broadcast({ t: "ready-set", ids: [...this.readyIds] });
     this.emit();
+    this.maybeDiscuss();
+  }
+
+  private maybeDiscuss() {
     if (this.phase === "roles" && this.expected.length > 0 && this.expected.every((pid) => this.readyIds.has(pid))) this.armDiscuss();
   }
 
@@ -810,7 +938,11 @@ export class OnlineRoom {
   private noteVote(id: string, picks: string[]) {
     if (this.phase !== "vote" || this.votes.has(id) || !this.expected.includes(id)) return;
     const unique = [...new Set(picks)].filter((p) => p !== id && this.expected.includes(p));
-    if (unique.length !== this.k) return;
+    if (unique.length !== this.k) {
+      /* they named someone who just left, so let them vote again */
+      if (id !== this.selfId) this.send(id, { t: "phase", phase: "vote" });
+      return;
+    }
     this.votes.set(id, unique);
     if (id === this.selfId) this.myVote = unique;
     this.broadcast({ t: "progress", votesIn: this.votes.size, voters: this.expected.length });
@@ -850,15 +982,14 @@ export class OnlineRoom {
       category: this.category,
     });
     if (this.dealtWord) this.broadcast({ t: "reveal-word", word: this.dealtWord });
-    else if (this.dealerId) this.send(this.dealerId, { t: "request-reveal" });
+    else for (const id of this.crewIds) this.send(id, { t: "request-reveal" });
     this.emit();
   }
 
   private resendState(id: string) {
     const kind = this.imposterIds.includes(id) ? "imposter" : "crew";
     if (!this.category) return;
-    this.send(id, { t: "role", kind, category: this.category, k: this.k });
-    if (kind === "crew" && this.dealtWord) this.send(id, { t: "secret", word: this.dealtWord });
+    this.send(id, { t: "role", kind, category: this.category, k: this.k, round: this.round, again: true });
     this.send(id, { t: "ready-set", ids: [...this.readyIds] });
     if (this.phase === "discuss") {
       this.send(id, {
@@ -868,7 +999,7 @@ export class OnlineRoom {
         firstId: this.firstId ?? undefined,
       });
     } else if (this.phase === "vote") {
-      this.send(id, { t: "phase", phase: "vote" });
+      this.send(id, { t: "phase", phase: "vote", picks: this.votes.get(id) });
       this.send(id, { t: "progress", votesIn: this.votes.size, voters: this.expected.length });
     } else if (this.phase === "results" && this.results) {
       this.send(id, {
@@ -880,8 +1011,25 @@ export class OnlineRoom {
         accused: this.results.accused,
         category: this.results.category,
       });
-      if (this.dealtWord) this.send(id, { t: "reveal-word", word: this.dealtWord });
+      if (this.results.word) this.send(id, { t: "reveal-word", word: this.results.word });
     }
+  }
+
+  /** An imposter host never holds the word, so another crew member has to pass it on. */
+  private resendWord(id: string) {
+    if (!this.crewIds.includes(id) || this.phase === "lobby" || this.phase === "results") return;
+    if (this.dealtWord) return this.send(id, { t: "secret", word: this.dealtWord });
+    const holders = this.crewIds.filter((other) => other !== id && this.conns.get(other)?.open);
+    if (holders.length === 0) return this.endRound();
+    for (const other of holders) this.send(other, { t: "share-word", id });
+  }
+
+  private endRound() {
+    this.clearRound();
+    this.phase = "lobby";
+    this.banner = "left";
+    this.broadcast({ t: "phase", phase: "lobby", notice: "left" });
+    this.broadcastRoster();
   }
 
   private dropPlayer(id: string) {
@@ -906,15 +1054,10 @@ export class OnlineRoom {
     this.links.get(id)?.close();
     this.links.delete(id);
     this.expected = this.expected.filter((x) => x !== id);
-    const dealerGone = id === this.dealerId && this.phase !== "lobby" && this.phase !== "results";
-    if (this.phase !== "lobby" && this.phase !== "results" && (this.roster.length < 2 || dealerGone)) {
-      this.clearRound();
-      this.phase = "lobby";
-      this.banner = "left";
-      this.broadcast({ t: "phase", phase: "lobby", notice: "left" });
-      this.emit();
-      return;
-    }
+    const playing = this.phase !== "lobby" && this.phase !== "results";
+    const keyGone = id === this.dealerId || this.imposterIds.includes(id);
+    if (playing && (this.roster.length < 2 || keyGone)) return this.endRound();
+    this.maybeDiscuss();
     if (this.phase === "vote") this.maybeFinish();
     this.broadcastRoster();
   }
@@ -1044,18 +1187,28 @@ export class OnlineRoom {
     if (!this.peer || !this.stream || (!this.micOn && !this.camOn)) return;
     for (const seat of this.roster) {
       if (!shouldOffer(this.selfId, seat.id, true, this.links.has(seat.id))) continue;
-      const call = this.peer.call(seat.id, this.stream);
+      const call = this.peer.call(seat.id, this.stream, { ...CALL_OPTIONS, metadata: { seen: this.lastCall.get(seat.id) } } as CallOption);
       if (!call) continue;
+      this.outgoing.add(call);
       this.links.set(seat.id, call);
       this.wireCall(seat.id, call);
+      setTimeout(() => {
+        if (this.dead() || call.open || this.links.get(seat.id) !== call) return;
+        this.links.delete(seat.id);
+        call.close();
+        this.publish();
+      }, CALL_ANSWER_MS);
     }
   }
 
   private onCall(call: MediaConnection) {
     const id = call.peer;
     const existing = this.links.get(id);
+    this.lastCall.set(id, call.connectionId);
     if (existing && existing !== call) {
-      if (this.selfId > id) {
+      /* Only two calls that crossed on the way are a clash. Anything else replaces the old call. */
+      const crossed = this.outgoing.has(existing) && !existing.open && rec(call.metadata)?.seen !== existing.connectionId;
+      if (crossed && this.selfId > id) {
         call.close();
         return;
       }
@@ -1076,14 +1229,17 @@ export class OnlineRoom {
     cap();
     setTimeout(cap, 500);
     call.on("stream", (stream) => {
+      if (this.links.get(id) !== call) return;
       cap();
-      const prev = this.remotes.get(id);
-      if (prev && prev.getAudioTracks().length > 0 && stream.getAudioTracks().length === 0) return;
       this.remotes.set(id, stream);
       this.emit();
     });
     const forget = () => {
-      if (this.links.get(id) === call) this.links.delete(id);
+      if (this.links.get(id) !== call) return;
+      this.links.delete(id);
+      setTimeout(() => {
+        if (!this.dead()) this.publish();
+      }, CALL_RETRY_MS);
     };
     call.on("close", forget);
     call.on("error", forget);
@@ -1140,7 +1296,7 @@ export class OnlineRoom {
     this.category = "";
     this.discussEndsAt = null;
     this.firstId = null;
-    this.isDealer = false;
+    this.earlyWord = null;
     this.seenVotes = 0;
     this.seenVoters = 0;
   }
@@ -1165,6 +1321,7 @@ export class OnlineRoom {
     this.status = "error";
     this.error = error;
     this.recovering = false;
+    this.unwatch();
     this.emit();
     this.clearTimer();
     this.clearConnectTimer();

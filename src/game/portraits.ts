@@ -1,5 +1,5 @@
 function publicAsset(path: string) {
-  const base = import.meta.env.BASE_URL || "/";
+  const base = import.meta.env?.BASE_URL || "/";
   return `${base}${path.replace(/^\//, "")}`;
 }
 

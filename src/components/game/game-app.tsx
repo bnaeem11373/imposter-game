@@ -43,6 +43,13 @@ function loadSavedRoom(): { name: string; code: string; isHost: boolean; selfId:
   }
 }
 
+/** A missing setting reads as null, and Number(null) is 0, so check for it first. */
+function savedLevel(key: string, fallback: number) {
+  const raw = localStorage.getItem(key);
+  const level = raw === null ? NaN : Number(raw);
+  return Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : fallback;
+}
+
 function useOnline() {
   const ref = useRef<OnlineRoom | null>(null);
   const [snap, setSnap] = useState<RoomSnap | null>(null);
@@ -231,7 +238,6 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat
     }
     if (audio) {
       audio.srcObject = self ? null : seat.stream;
-      audio.volume = 1;
       if (seat.stream && !self) void audio.play().catch(() => {});
     }
   }, [seat.stream, seat.cam, self]);
@@ -240,7 +246,7 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false }: { seat
   }), []);
   const show = Boolean(seat.stream) && seat.cam;
   return (
-    <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-12" : "aspect-square"}`} style={{ animationDelay: `${delay * 60}ms` }}>
+    <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-12" : "aspect-square [@media(max-height:700px)]:aspect-[3/2]"}`} style={{ animationDelay: `${delay * 60}ms` }}>
       <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
       <audio ref={audioRef} autoPlay playsInline />
       {!show && (
@@ -362,10 +368,8 @@ export function GameApp() {
 
   const installPrompt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
-    const savedMusic = Number(localStorage.getItem("imposterMusicVol"));
-    const musicLevel = Number.isFinite(savedMusic) ? Math.min(1, Math.max(0, savedMusic)) : (localStorage.getItem("imposterMusic") === "0" ? 0 : 0.35);
-    const savedVoice = Number(localStorage.getItem("imposterVoiceVol"));
-    const voiceLevel = Number.isFinite(savedVoice) ? Math.min(1, Math.max(0, savedVoice)) : 1;
+    const musicLevel = savedLevel("imposterMusicVol", localStorage.getItem("imposterMusic") === "0" ? 0 : 0.35);
+    const voiceLevel = savedLevel("imposterVoiceVol", 1);
     setMusicVol(musicLevel);
     setVoiceVol(voiceLevel);
     setVoiceVolume(voiceLevel);
@@ -375,7 +379,7 @@ export function GameApp() {
     setVoiceWorks(!iosDevice && Math.abs(probe.volume - 0.4) < 0.05);
     const start = () => {
       unlockAudio();
-      setMusicVolume(Number(localStorage.getItem("imposterMusicVol") ?? String(musicLevel)));
+      setMusicVolume(savedLevel("imposterMusicVol", musicLevel));
     };
     document.addEventListener("pointerdown", start);
     const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -434,6 +438,7 @@ export function GameApp() {
   const map = wordMap(lang, cats);
   const readyLocal = players.length >= min && Object.keys(map).length > 0;
   const snap = online.snap;
+  const livePicks = picks.filter((id) => snap?.seats.some((seat) => seat.id === id));
   const left = useLeft(local?.step === "discuss" ? local.endsAt : snap?.phase === "discuss" ? snap.discussEndsAt : null);
 
   useEffect(() => {
@@ -449,6 +454,12 @@ export function GameApp() {
     localStorage.setItem("imposterLang", next);
     setCats(Object.keys(WORDS[next]));
   }
+
+  const rosterRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = rosterRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [players.length]);
 
   function addPlayer() {
     const next = cleanName(draft);
@@ -568,9 +579,9 @@ export function GameApp() {
           </div>
 
           {mode === "local" ? (
-            <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+            <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&>*]:shrink-0">
               <p className={`shrink-0 text-xs text-muted ${lang === "en" ? "tracking-widest" : ""}`}>{players.length}/{LOCAL_MAX} {t(lang, "players")}</p>
-              <div className="flex flex-col gap-1">
+              <div ref={rosterRef} className="-m-1 flex min-h-20 !shrink flex-col gap-1 overflow-y-auto p-1 [&>*]:shrink-0">
                 {players.map((player) => (
                   <div key={player.name} className="flex items-center gap-1.5">
                     <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-semibold">{player.name}</span>
@@ -641,7 +652,7 @@ export function GameApp() {
           snap={snap}
           left={left}
           hideRole={hideRole}
-          picks={picks}
+          picks={livePicks}
           setPicks={setPicks}
           copied={copied}
           canStart={snap.seats.length >= onlineMin && Object.keys(map).length > 0}
@@ -656,7 +667,7 @@ export function GameApp() {
           onForce={online.forceDiscuss}
           onBegin={online.beginTalk}
           onSkip={online.skip}
-          onVote={() => online.vote(picks)}
+          onVote={() => online.vote(livePicks)}
           onAgain={online.again}
           onHide={() => setHideRole((v) => !v)}
         />
@@ -948,7 +959,7 @@ function OnlineScreen(props: {
   const myFloor = Math.max(1, snap.seats.findIndex((seat) => seat.id === snap.selfId) + 1);
 
   return (
-    <section className={`flex min-h-0 flex-1 flex-col overflow-hidden ${tight ? "gap-1" : "gap-2"}`}>
+    <section className={`flex min-h-0 flex-1 flex-col ${tight ? "gap-1 overflow-hidden" : "gap-2 overflow-y-auto [scrollbar-width:none] [&>*]:shrink-0"}`}>
       <div className="flex shrink-0 items-center justify-between gap-2 pe-12">
         <div className="min-w-0">
           <p className="text-xs leading-tight text-muted">{t(lang, "roomCode")}</p>
@@ -964,7 +975,7 @@ function OnlineScreen(props: {
       {snap.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
 
       <div
-        className={`shrink-0 ${pack ? "grid gap-1" : tight || snap.seats.length >= 7 ? "grid grid-cols-4 gap-1" : snap.seats.length < 2 ? "mx-auto w-full max-w-56" : "grid grid-cols-2 gap-2"}`}
+        className={`shrink-0 ${pack ? "grid gap-1" : tight || snap.seats.length >= 7 ? "grid grid-cols-4 gap-1" : snap.seats.length < 2 ? "mx-auto w-full max-w-56" : snap.seats.length >= 5 ? "grid grid-cols-3 gap-2" : `grid grid-cols-2 gap-2 ${snap.seats.length >= 3 ? "[@media(max-height:700px)]:grid-cols-3" : ""}`}`}
         style={pack ? { gridTemplateColumns: `repeat(${Math.max(snap.seats.length, 1)}, minmax(0, 1fr))` } : undefined}
       >
         {snap.seats.map((seat, index) => (
@@ -1015,9 +1026,9 @@ function OnlineScreen(props: {
       )}
 
       {snap.phase === "discuss" && !snap.discussEndsAt && firstSeat && (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
-          <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="h-16 w-16 object-contain" />
-          <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28" />
+        <div className="flex min-h-fit flex-1 flex-col items-center justify-center gap-3 text-center [@media(max-height:700px)]:gap-1">
+          <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="h-16 w-16 object-contain [@media(max-height:700px)]:hidden" />
+          <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28 [@media(max-height:700px)]:h-14" />
           <p dir="auto" className="text-4xl font-extrabold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</p>
           <p className="text-sm text-muted">{t(lang, "speaksFirst")}</p>
           {snap.isHost ? <Btn onClick={props.onBegin}>{t(lang, "startDiscuss")}</Btn> : <p className="text-muted">{t(lang, "waiting")}</p>}
@@ -1025,7 +1036,7 @@ function OnlineScreen(props: {
       )}
 
       {snap.phase === "discuss" && snap.discussEndsAt && (
-        <div key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+        <div key="discuss" className="stage-in flex min-h-fit flex-1 flex-col items-center justify-center text-center">
           {firstSeat && (
             <p className="mb-2 flex items-center justify-center gap-2 text-sm">
               <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="size-8 object-contain" />
