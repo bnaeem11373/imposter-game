@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Shirt, Sun, UserRound, Users, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Shirt, Sun, UserPlus, UserRound, Users, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
@@ -9,9 +9,10 @@ import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, u
 import { hasSavedSession, isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
 import { CharacterSheet } from "@/components/game/character-sheet";
 import { AccountSheet } from "@/components/game/account-sheet";
-import { useAccount } from "@/components/game/use-account";
+import { useAccount, type Friend } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { HomeGuide, isIphone } from "@/components/game/home-guide";
+import { FriendNews, InviteSheet } from "@/components/game/friends";
 import { Hoodie } from "@/components/game/hoodie";
 import { Ghost } from "@/components/game/ghost";
 import { GhostCircle } from "@/components/game/ghost-circle";
@@ -350,6 +351,10 @@ export function GameApp() {
   const [mine, setMine] = useState<Look>({ outfit: "hoodie" });
   /** Whose character is being dressed: a player on this phone, or your own online one. */
   const [dressing, setDressing] = useState<{ name: string } | "me" | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  /** Friends to call once the new room has its code. */
+  const [calling, setCalling] = useState<string[]>([]);
+  const [invited, setInvited] = useState<string[]>([]);
   const account = useAccount();
   const online = useOnline();
 
@@ -683,6 +688,57 @@ export function GameApp() {
   const atHome = !splash && !local && !(snap && snap.status !== "error");
   const greeting = atHome && !accountOpen && !dressing && !rulesOpen && !settingsOpen && !catOpen && account.status !== "loading" && !(greet === "tip" && account.status !== "out") ? greet : null;
   const showGuide = guide ?? greeting;
+
+  // Friends are looked up while you could still answer them.
+  const { refresh, invite, endInvites, closeInvite } = account;
+  const inLobby = snap?.status === "in-room" && snap.phase === "lobby";
+  const roomCode = inLobby ? snap.code : "";
+  useEffect(() => {
+    if (accountStatus !== "ready" || !(atHome || inviteOpen)) return;
+    const look = () => { if (!document.hidden) void refresh(); };
+    look();
+    const id = setInterval(look, 10_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [accountStatus, atHome, inviteOpen, refresh]);
+
+  useEffect(() => {
+    if (!roomCode || calling.length === 0) return;
+    setCalling([]);
+    void invite(calling, roomCode).then((sent) => {
+      if (sent) setInvited(calling);
+      else setInviteOpen(true);
+    });
+  }, [roomCode, calling, invite]);
+
+  // Once the room is left or the game starts nobody can walk in, so the invites go too.
+  const shut = !snap || snap.status === "error" || snap.phase !== "lobby";
+  useEffect(() => {
+    if (!shut) return;
+    setInviteOpen(false);
+    if (snap?.status === "error") setCalling([]);
+    if (invited.length === 0) return;
+    setInvited([]);
+    void endInvites();
+  }, [shut, snap?.status, invited, endInvites]);
+
+  const playWith = (handles: string[]) => {
+    setAccountOpen(false);
+    setMode("online");
+    setCalling(handles);
+    online.create(remember(name) || remember(account.profile?.name ?? "") || "Host");
+  };
+  const joinFriend = (friend: Friend) => {
+    if (!friend.room) return;
+    setAccountOpen(false);
+    setMode("online");
+    setCode(friend.room);
+    online.join(remember(name) || remember(account.profile?.name ?? "") || "Player", friend.room);
+    void closeInvite(friend.handle);
+  };
   const signIn = () => {
     keepRoomCode(code);
     void account.signIn();
@@ -801,6 +857,8 @@ export function GameApp() {
           need={onlineMin}
           settings={settings}
           onCopy={() => void copyCode()}
+          invited={invited.length}
+          onInvite={() => setInviteOpen(true)}
           onLeave={online.leave}
           onMic={() => online.mic(!snap.micOn)}
           onCam={() => online.cam(!snap.camOn)}
@@ -908,7 +966,7 @@ export function GameApp() {
       )}
 
       {accountOpen && (
-        <AccountSheet lang={lang} account={account} look={mine} onDress={() => { setAccountOpen(false); setDressing("me"); }} onSignIn={signIn} onClose={() => setAccountOpen(false)} />
+        <AccountSheet lang={lang} account={account} look={mine} onDress={() => { setAccountOpen(false); setDressing("me"); }} onPlay={playWith} onJoin={joinFriend} onSignIn={signIn} onClose={() => setAccountOpen(false)} />
       )}
 
       {!splash && !local && !(snap && snap.status !== "error") && (
@@ -916,6 +974,19 @@ export function GameApp() {
           {account.status === "ready" ? <Users className="size-4" /> : <UserRound className="size-4" />}
           {account.friends.some((friend) => friend.state === "asked_me") && <span className="absolute end-0 top-0 size-3 rounded-full bg-danger" />}
         </button>
+      )}
+
+      {atHome && account.status === "ready" && !showGuide && !accountOpen && !dressing && !rulesOpen && !settingsOpen && !catOpen && <FriendNews lang={lang} account={account} onJoin={joinFriend} />}
+
+      {inviteOpen && roomCode && (
+        <InviteSheet
+          lang={lang}
+          account={account}
+          code={roomCode}
+          invited={invited}
+          onSent={(handles) => { setInvited((list) => [...new Set([...list, ...handles])]); setInviteOpen(false); }}
+          onClose={() => setInviteOpen(false)}
+        />
       )}
 
       {!splash && (
@@ -1107,6 +1178,8 @@ function OnlineScreen(props: {
   settings: ReactNode;
   onDress: () => void;
   onCopy: () => void;
+  invited: number;
+  onInvite: () => void;
   onLeave: () => void;
   onMic: () => void;
   onCam: () => void;
@@ -1169,6 +1242,12 @@ function OnlineScreen(props: {
           <span className="truncate">{t(lang, "leave")}</span>
         </button>
       </div>
+
+      {snap.status === "in-room" && snap.phase === "lobby" && (
+        <button type="button" onClick={props.onInvite} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-card border border-primary px-4 text-sm font-semibold text-primary active:scale-95">
+          <UserPlus className="size-4" />{t(lang, "inviteFriends")}{props.invited > 0 ? <span className="text-good">· {t(lang, "invitedCount", { n: props.invited })}</span> : null}
+        </button>
+      )}
 
       {snap.status === "in-room" && snap.phase === "lobby" && snap.isHost && (
         <>

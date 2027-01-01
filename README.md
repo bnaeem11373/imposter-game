@@ -27,6 +27,8 @@ Open port 8080.
 
 The character a signed-in player picks is saved with the account (`outfit`, `hood`). Without an account it stays on the phone.
 
+Friends can be invited to a room. An invite is a row in `imposter_invites`, shown in the game for 15 minutes and removed when it is answered, the game starts or the sender leaves. Nothing is sent to a phone while the game is closed.
+
 Accounts live in the same Supabase project as Safarpolis and Saap Seedhi, so one Google login is shared by all three games. The tables and rules are in `supabase/migrations`.
 
 - Deleting an Imposter account deletes only its `imposter_profiles` row (friend links go with it). Never delete the login from here: the database does that when the last of the three accounts is gone (`server/supabase/migrations/0005_separate_accounts.sql` in the `wayfarer` repository).

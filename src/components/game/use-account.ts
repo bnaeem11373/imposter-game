@@ -10,15 +10,28 @@ export type AccountStatus = "loading" | "out" | "fresh" | "ready" | "stuck";
 export type Profile = { handle: string; name: string };
 /** look is null until they pick a character. */
 export type OwnProfile = Profile & { look: Look | null };
-export type Friend = Profile & { state: "friend" | "asked_me" | "waiting" };
+/** room is set while this friend is asking you to join them. */
+export type Friend = OwnProfile & { state: "friend" | "asked_me" | "waiting"; room: string | null };
 
 const COLUMNS = "handle, name, outfit, hood";
 const FRIEND_ERRORS: Record<string, Key> = { not_found: "friendNotFound", own_handle: "friendSelf", too_many: "friendTooMany" };
 
-function profileFrom(row: unknown): OwnProfile | null {
-  if (!row) return null;
-  const { handle, name, outfit, hood } = row as Profile & { outfit: string | null; hood: string | null };
+type Row = Profile & { outfit?: string | null; hood?: string | null };
+
+function profileFrom({ handle, name, outfit, hood }: Row): OwnProfile {
   return { handle, name, look: outfit ? { outfit: outfitFrom(outfit), hood: hoodFrom(hood) } : null };
+}
+
+/** Requests still waiting for an answer, so a yes can be noticed later. */
+const ASKED_KEY = "imposterAsked";
+
+function askedBefore(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(ASKED_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((item) => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** What the login server answers once the login itself has been deleted or ended. */
@@ -41,6 +54,7 @@ export function useAccount() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
+  const [accepted, setAccepted] = useState<string[]>([]);
   const [returned, setReturned] = useState(false);
   const [error, setError] = useState<Key | null>(null);
   const started = useRef(false);
@@ -49,6 +63,8 @@ export function useAccount() {
     setUser(null);
     setProfile(null);
     setFriends([]);
+    setAccepted([]);
+    localStorage.removeItem(ASKED_KEY);
     setStatus("out");
   }, []);
 
@@ -67,7 +83,13 @@ export function useAccount() {
       const sb = await getClient();
       const list = await sb.rpc("imposter_friend_list");
       if (list.error) throw list.error;
-      setFriends((list.data ?? []) as Friend[]);
+      const next = ((list.data ?? []) as (Row & Pick<Friend, "state"> & { room?: string | null })[])
+        .map((row): Friend => ({ ...profileFrom(row), state: row.state, room: row.room ?? null }));
+      const asked = askedBefore();
+      const said = next.filter((friend) => friend.state === "friend" && asked.includes(friend.handle)).map((friend) => friend.handle);
+      if (said.length > 0) setAccepted((before) => [...new Set([...before, ...said])]);
+      localStorage.setItem(ASKED_KEY, JSON.stringify(next.filter((friend) => friend.state === "waiting").map((friend) => friend.handle)));
+      setFriends(next);
       return true;
     } catch {
       return false;
@@ -110,7 +132,7 @@ export function useAccount() {
         if (reclaimed.data) row = await find();
         if (row.error) throw row.error;
       }
-      setProfile(profileFrom(row.data));
+      setProfile(row.data ? profileFrom(row.data as Row) : null);
       setStatus(row.data ? "ready" : "fresh");
       if (row.data) void loadFriends();
       return "in";
@@ -190,7 +212,7 @@ export function useAccount() {
         if (!profile && row.error.code === "23505") return (await load()) === "in";
         throw row.error;
       }
-      setProfile(profileFrom(row.data));
+      setProfile(profileFrom(row.data as Row));
       setStatus("ready");
       return true;
     } catch {
@@ -205,7 +227,7 @@ export function useAccount() {
     try {
       const sb = await getClient();
       const row = await sb.from("imposter_profiles").update({ outfit: look.outfit, hood: look.hood ?? null }).eq("user_id", userId).select(COLUMNS).single();
-      if (!row.error) setProfile(profileFrom(row.data));
+      if (!row.error) setProfile(profileFrom(row.data as Row));
     } catch { /* see above */ }
   }, [userId]);
 
@@ -268,13 +290,43 @@ export function useAccount() {
     }
   }, []);
 
+  /** Sends friends the way into a room. They see it in the game for 15 minutes. */
+  const invite = useCallback(async (handles: string[], code: string): Promise<boolean> => {
+    setError(null);
+    try {
+      const sb = await getClient();
+      const answer = await sb.rpc("imposter_invite", { friend_handles: handles, room_code: code });
+      if (answer.error) throw answer.error;
+      return true;
+    } catch {
+      setError("inviteFailed");
+      return false;
+    }
+  }, []);
+
+  const closeInvite = useCallback(async (handle: string) => {
+    setFriends((list) => list.map((friend) => (friend.handle === handle ? { ...friend, room: null } : friend)));
+    try {
+      await (await getClient()).rpc("imposter_close_invite", { friend_handle: handle });
+    } catch { /* it runs out by itself */ }
+  }, []);
+
+  const endInvites = useCallback(async () => {
+    try {
+      await (await getClient()).rpc("imposter_end_invites");
+    } catch { /* they run out by themselves */ }
+  }, []);
+
+  const clearError = useCallback(() => setError(null), []);
+  const sawAccepted = useCallback(() => setAccepted([]), []);
+
   return useMemo(() => ({
-    status, profile, friends, returned, error,
+    status, profile, friends, accepted, returned, error,
     email: user?.email ?? "",
     suggestedName: firstName(user),
     signIn, signOut, retry: load, save, saveLook, isFree, remove, addFriend, removeFriend, refresh: loadFriends,
-    clearError: () => setError(null),
-  }), [status, profile, friends, returned, error, user, signIn, signOut, load, save, saveLook, isFree, remove, addFriend, removeFriend, loadFriends]);
+    invite, closeInvite, endInvites, sawAccepted, clearError,
+  }), [status, profile, friends, accepted, returned, error, user, signIn, signOut, load, save, saveLook, isFree, remove, addFriend, removeFriend, loadFriends, invite, closeInvite, endInvites, sawAccepted, clearError]);
 }
 
 export type Account = ReturnType<typeof useAccount>;

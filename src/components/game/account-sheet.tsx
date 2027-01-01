@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, Pencil, UserPlus, X } from "lucide-react";
-import { Hoodie } from "@/components/game/hoodie";
-import { hoodOf, type Look } from "@/game/hoodies";
+import { Figure, FriendProfile, FriendRow, PickDot, SendButton, usePicks } from "@/components/game/friends";
+import type { Look } from "@/game/hoodies";
 import type { Account, Friend, Profile } from "@/components/game/use-account";
 import { cleanHandle, HANDLE_MAX, isHandle } from "@/game/handle";
 import { t, type Key, type Lang } from "@/game/i18n";
@@ -11,31 +11,27 @@ const FIELD = "min-h-12 w-full min-w-0 rounded-card border border-line bg-bg px-
 const MAIN = "min-h-12 w-full rounded-card bg-primary px-4 text-base font-semibold text-bg disabled:opacity-40";
 const PLAIN = "min-h-12 w-full rounded-card border border-line px-4 text-sm font-semibold text-fg disabled:opacity-40";
 
-export function AccountSheet({ lang, account, look, onDress, onSignIn, onClose }: { lang: Lang; account: Account; look: Look; onDress: () => void; onSignIn: () => void; onClose: () => void }) {
+export function AccountSheet({ lang, account, look, onDress, onPlay, onJoin, onSignIn, onClose }: { lang: Lang; account: Account; look: Look; onDress: () => void; onPlay: (handles: string[]) => void; onJoin: (friend: Friend) => void; onSignIn: () => void; onClose: () => void }) {
   const [view, setView] = useState<"friends" | "edit" | "delete">("friends");
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const { status, error, clearError, refresh } = account;
+  const shown = status === "ready" && view === "friends" ? account.friends.find((friend) => friend.handle === open) : undefined;
 
   useEffect(() => {
     if (status !== "ready") return;
     void refresh();
-    const again = () => { if (!document.hidden) void refresh(); };
-    const id = setInterval(again, 15_000);
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", again);
-    };
   }, [status, refresh]);
 
   const go = (next: typeof view) => { clearError(); setView(next); };
-  const title: Key = status === "fresh" ? "createAccount" : status !== "ready" ? "account" : view === "edit" ? "editProfile" : view === "delete" ? "deleteAccount" : "friends";
+  const title: Key = shown ? "profile" : status === "fresh" ? "createAccount" : status !== "ready" ? "account" : view === "edit" ? "editProfile" : view === "delete" ? "deleteAccount" : "friends";
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
       <div role="dialog" aria-modal="true" aria-label={t(lang, title)} className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-primary">{t(lang, title)}</h2>
-          <button type="button" aria-label={t(lang, "close")} className="-me-2 grid size-11 shrink-0 place-items-center text-muted" onClick={() => { clearError(); onClose(); }}><X className="size-5" /></button>
+          <button type="button" aria-label={t(lang, "close")} className="-me-2 grid size-11 shrink-0 place-items-center text-muted" onClick={() => { clearError(); if (shown) setOpen(null); else onClose(); }}><X className="size-5" /></button>
         </div>
 
         {status === "loading" ? <p className="py-6 text-center text-sm text-muted">{t(lang, "accountLoading")}</p> : null}
@@ -72,7 +68,17 @@ export function AccountSheet({ lang, account, look, onDress, onSignIn, onClose }
           ) : view === "delete" ? (
             <DeleteAccount lang={lang} account={account} onKeep={() => go("edit")} />
           ) : (
-            <Friends lang={lang} account={account} profile={account.profile} look={look} onDress={onDress} onEdit={() => go("edit")} />
+            <>
+              {shown ? (
+                <FriendProfile key={shown.handle} lang={lang} friend={shown} busy={busy} onInvite={() => onPlay([shown.handle])} onRemove={async () => {
+                  setBusy(true);
+                  await account.removeFriend(shown.handle);
+                  setBusy(false);
+                  setOpen(null);
+                }} />
+              ) : null}
+              <div hidden={!!shown}><Friends lang={lang} account={account} profile={account.profile} look={look} onDress={onDress} onEdit={() => go("edit")} onOpen={(handle) => { clearError(); setOpen(handle); }} onPlay={onPlay} onJoin={onJoin} /></div>
+            </>
           )
         ) : null}
 
@@ -164,15 +170,13 @@ function HandleField({ value, onChange, label }: { value: string; onChange: (nex
   );
 }
 
-function Friends({ lang, account, profile, look, onDress, onEdit }: { lang: Lang; account: Account; profile: Profile; look: Look; onDress: () => void; onEdit: () => void }) {
-  const paint = hoodOf(look.hood ?? "cyan");
+function Friends({ lang, account, profile, look, onDress, onEdit, onOpen, onPlay, onJoin }: { lang: Lang; account: Account; profile: Profile; look: Look; onDress: () => void; onEdit: () => void; onOpen: (handle: string) => void; onPlay: (handles: string[]) => void; onJoin: (friend: Friend) => void }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Key | null>(null);
   const [copied, setCopied] = useState(false);
-  const [leaving, setLeaving] = useState<string | null>(null);
+  const { pals, picked, full, toggle } = usePicks(account.friends);
   const asks = account.friends.filter((friend) => friend.state === "asked_me");
-  const pals = account.friends.filter((friend) => friend.state === "friend");
   const waiting = account.friends.filter((friend) => friend.state === "waiting");
 
   const add = async (handle: string) => {
@@ -188,14 +192,13 @@ function Friends({ lang, account, profile, look, onDress, onEdit }: { lang: Lang
     setBusy(true);
     setNote(null);
     await account.removeFriend(handle);
-    setLeaving(null);
     setBusy(false);
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2 rounded-card border border-line bg-bg px-3 py-2">
-        <button type="button" aria-label={t(lang, "character")} onClick={onDress} className="grid h-14 w-11 shrink-0 place-items-center"><Hoodie color={paint.hex} eye={paint.eye} outfit={look.outfit} className="h-14" /></button>
+        <button type="button" aria-label={t(lang, "character")} onClick={onDress} className="look-button grid h-20 w-14 shrink-0 place-items-center"><Figure look={look} className="h-20" /></button>
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold"><bdi>{profile.name}</bdi></p>
           <p dir="ltr" className="truncate text-sm text-primary rtl:text-right">@{profile.handle}</p>
@@ -226,10 +229,10 @@ function Friends({ lang, account, profile, look, onDress, onEdit }: { lang: Lang
       {asks.length > 0 ? (
         <List title={t(lang, "friendRequests")}>
           {asks.map((friend) => (
-            <Row key={friend.handle} friend={friend}>
+            <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
               <button type="button" disabled={busy} className="min-h-10 rounded-card bg-primary px-3 text-sm font-semibold text-bg disabled:opacity-40" onClick={() => void add(friend.handle)}>{t(lang, "accept")}</button>
               <button type="button" disabled={busy} aria-label={`${t(lang, "decline")} @${friend.handle}`} className="grid size-10 place-items-center text-muted" onClick={() => void drop(friend.handle)}><X className="size-4" /></button>
-            </Row>
+            </FriendRow>
           ))}
         </List>
       ) : null}
@@ -237,26 +240,28 @@ function Friends({ lang, account, profile, look, onDress, onEdit }: { lang: Lang
       <List title={`${t(lang, "friends")} · ${pals.length}`}>
         {pals.length === 0 ? <li className="py-1 text-sm text-muted">{t(lang, "noFriends")}</li> : null}
         {pals.map((friend) => (
-          <Row key={friend.handle} friend={friend}>
-            {leaving === friend.handle ? (
-              <button type="button" disabled={busy} className="min-h-10 rounded-card border border-danger px-3 text-sm text-danger" onClick={() => void drop(friend.handle)}>{t(lang, "remove")}</button>
-            ) : (
-              <button type="button" disabled={busy} aria-label={`${t(lang, "remove")} @${friend.handle}`} className="grid size-10 place-items-center text-muted" onClick={() => setLeaving(friend.handle)}><X className="size-4" /></button>
-            )}
-          </Row>
+          <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
+            {friend.room ? <button type="button" className="min-h-10 shrink-0 rounded-card bg-primary px-3 text-sm font-semibold text-bg" onClick={() => onJoin(friend)}>{t(lang, "join")}</button> : null}
+            <PickDot lang={lang} friend={friend} on={picked.includes(friend.handle)} disabled={full && !picked.includes(friend.handle)} onToggle={() => toggle(friend.handle)} />
+          </FriendRow>
         ))}
       </List>
 
       {waiting.length > 0 ? (
         <List title={t(lang, "friendWaiting")}>
           {waiting.map((friend) => (
-            <Row key={friend.handle} friend={friend}>
+            <FriendRow key={friend.handle} friend={friend} onOpen={() => onOpen(friend.handle)}>
               <button type="button" disabled={busy} className="min-h-10 px-2 text-sm text-muted" onClick={() => void drop(friend.handle)}>{t(lang, "cancel")}</button>
-            </Row>
+            </FriendRow>
           ))}
         </List>
       ) : null}
 
+      {pals.length > 0 ? (
+        <div className="friend-send">
+          <SendButton lang={lang} count={picked.length} onSend={() => onPlay(picked)} />
+        </div>
+      ) : null}
       <button type="button" className={PLAIN} onClick={() => void account.signOut()}>{t(lang, "signOut")}</button>
     </div>
   );
@@ -268,18 +273,6 @@ function List({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="mb-1 text-xs font-semibold text-muted">{title}</h3>
       <ul className="flex flex-col divide-y divide-line">{children}</ul>
     </section>
-  );
-}
-
-function Row({ friend, children }: { friend: Friend; children: ReactNode }) {
-  return (
-    <li className="flex min-h-12 items-center gap-2 py-1">
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold"><bdi>{friend.name}</bdi></span>
-        <span dir="ltr" className="block truncate text-xs text-muted rtl:text-right">@{friend.handle}</span>
-      </span>
-      {children}
-    </li>
   );
 }
 
