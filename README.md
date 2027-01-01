@@ -26,9 +26,9 @@ Open port 8080.
 
 Accounts live in the same Supabase project as Safarpolis and Saap Seedhi, so one Google login is shared by all three games. The tables and rules are in `supabase/migrations`.
 
-- Deleting an Imposter account deletes only its `imposter_profiles` row (friend links go with it). Never delete the login itself: the other games' accounts hang on it.
+- Deleting an Imposter account deletes only its `imposter_profiles` row (friend links go with it). Never delete the login from here: the database does that when the last of the three accounts is gone (`server/supabase/migrations/0005_separate_accounts.sql` in the `wayfarer` repository).
 - Sign out with `scope: "local"`, or the player is signed out of the other games too.
-- If the login is deleted from another game, the Imposter account is kept and comes back when the same Google account signs in.
+- If the login is ever deleted another way, the Imposter account is kept and comes back when the same Google account signs in.
 
 ## Sound
 
