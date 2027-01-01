@@ -3,7 +3,7 @@ import { t, type Lang } from "@/game/i18n";
 import { hoodOf, type HoodId } from "@/game/hoodies";
 import { Hoodie } from "@/components/game/hoodie";
 import { Fog, SmokeCard } from "@/components/game/smoke";
-import { playArrive, playReveal, playRide } from "@/game/ambience";
+import { play } from "@/game/ambience";
 
 type Rider = { name: string; hood: HoodId; id?: string };
 
@@ -93,8 +93,8 @@ export function Elevator({
   const hero = phase === "seen" ? players.find((player) => player.name === active) : undefined;
 
   useEffect(() => {
-    if (phase === "ride") playRide();
-    else if (phase === "pass" && seen.length === 0) playArrive();
+    if (phase === "ride") play("ride");
+    else if (phase === "pass" && seen.length === 0) return play("arrive");
   }, [phase, seen.length]);
 
   const pick = (event: MouseEvent<HTMLButtonElement>, name: string) => {
@@ -170,6 +170,7 @@ export function Elevator({
 
 function Hero({ hood, from }: { hood: HoodId; from: number }) {
   const paint = hoodOf(hood);
+  useEffect(() => play("step"), []);
   return (
     <span className="hero" style={{ ["--from" as string]: `${from}px`, ["--paint" as string]: paint.hex }} aria-hidden>
       <i className="hero-pool" />
@@ -238,18 +239,22 @@ export function RevealLift({
   }, [culpritKeys]);
 
   useEffect(() => {
-    playRide();
+    const stop = play("hunt");
     const quiet = calm();
     const hunt = setTimeout(() => {
       setStage(quiet ? "settled" : "caught");
-      playReveal();
+      play(crewWins ? "crewWin" : "imposterWin");
     }, quiet ? 500 : HUNT_MS);
-    const rest = quiet ? null : setTimeout(() => setStage("settled"), HUNT_MS + CAUGHT_MS);
+    const rest = quiet ? null : setTimeout(() => {
+      setStage("settled");
+      play("drop");
+    }, HUNT_MS + CAUGHT_MS);
     return () => {
+      stop();
       clearTimeout(hunt);
       if (rest) clearTimeout(rest);
     };
-  }, []);
+  }, [crewWins]);
 
   const aimA = aims[0] ?? { turn: 0, reach: 1, x: 0 };
   const aimB = aims[1] ?? aimA;
@@ -348,11 +353,10 @@ export function RoleLift({
   const [open, setOpen] = useState(false);
   const known = imposter || !!word;
   useEffect(() => {
-    playRide();
     setOpen(false);
     const id = setTimeout(() => {
       setOpen(true);
-      playReveal();
+      play("opening");
     }, 800);
     return () => clearTimeout(id);
   }, [floor]);

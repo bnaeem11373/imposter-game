@@ -1,3 +1,5 @@
+import { ALL_CUES, RATE, samples, type Cue } from "./cues";
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let cues: GainNode | null = null;
@@ -5,6 +7,7 @@ let step = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let musicLevel = 0.35;
 let voiceLevel = 1;
+let effectsLevel = 1;
 const voiceListeners = new Set<(level: number) => void>();
 
 const PHRASE = [220, 261.63, 329.63, 293.66, 246.94, 196];
@@ -18,7 +21,7 @@ function context() {
   master.gain.value = musicLevel;
   master.connect(ctx.destination);
   cues = ctx.createGain();
-  cues.gain.value = 0.7;
+  cues.gain.value = effectsLevel;
   cues.connect(ctx.destination);
   return ctx;
 }
@@ -43,102 +46,114 @@ function tone(freq: number, seconds: number, amount: number) {
   osc.stop(now + seconds + 0.05);
 }
 
-function makeWav(notes: { freq: number; at: number }[], seconds: number) {
-  const rate = 22050;
-  const count = Math.floor(rate * seconds);
-  const samples = new Int16Array(count);
-  for (let i = 0; i < count; i++) {
-    const t = i / rate;
-    let sample = 0;
-    for (const note of notes) {
-      const local = t - note.at;
-      if (local < 0) continue;
-      const env = Math.min(1, local * 90) * Math.exp(-2.2 * local);
-      sample += Math.sin(2 * Math.PI * note.freq * local) * env;
-      sample += Math.sin(2 * Math.PI * note.freq * 2 * local) * env * 0.4;
-    }
-    samples[i] = Math.max(-1, Math.min(1, sample * 0.95)) * 32767;
-  }
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
-  const view = new DataView(buffer);
-  const text = (offset: number, value: string) => {
-    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
-  };
-  text(0, "RIFF");
-  view.setUint32(4, 36 + samples.length * 2, true);
-  text(8, "WAVE");
-  text(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  text(36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  for (let i = 0; i < samples.length; i++) view.setInt16(44 + i * 2, samples[i], true);
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
-  return `data:audio/wav;base64,${btoa(binary)}`;
-}
+let micLive = false;
 
-function clip(url: string) {
-  if (typeof Audio === "undefined") return null;
-  const audio = new Audio(url);
-  audio.preload = "auto";
-  audio.volume = 1;
-  return audio;
-}
-
-const clips = {
-  ride: clip(makeWav([{ freq: 247, at: 0 }, { freq: 392, at: 0.28 }, { freq: 523, at: 0.56 }], 1.15)),
-  arrive: clip(makeWav([{ freq: 880, at: 0 }, { freq: 1318, at: 0.1 }], 0.7)),
-  reveal: clip(makeWav([{ freq: 523, at: 0 }, { freq: 659, at: 0.12 }, { freq: 784, at: 0.24 }, { freq: 1046, at: 0.36 }], 1.15)),
-  silent: clip(makeWav([], 0.05)),
-};
-
-let lastKind = "";
-let lastAt = 0;
-
-function playback() {
+/** On iPhone this lets the game be heard with the silent switch on, without cutting off a live mic. */
+function session() {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   try {
-    if (nav.audioSession) nav.audioSession.type = "playback";
+    const type = micLive ? "play-and-record" : "playback";
+    if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type;
   } catch { /* older phones */ }
 }
 
-function playClip(kind: keyof typeof clips) {
-  const now = Date.now();
-  if (kind === lastKind && now - lastAt < 700) return;
-  lastKind = kind;
-  lastAt = now;
-  playback();
-  const audio = clips[kind];
-  if (!audio) return;
-  audio.volume = 1;
-  try { audio.currentTime = 0; } catch { /* not ready yet */ }
-  void audio.play().catch(() => {});
+/** Call before the mic opens and after it closes. */
+export function setMicLive(live: boolean) {
+  micLive = live;
+  if (ctx) session();
 }
 
+const buffers = new Map<Cue, AudioBuffer>();
+
+function bufferOf(audio: AudioContext, cue: Cue) {
+  let buffer = buffers.get(cue);
+  if (!buffer) {
+    const data = samples(cue);
+    buffer = audio.createBuffer(1, data.length, RATE);
+    buffer.copyToChannel(data, 0);
+    buffers.set(cue, buffer);
+  }
+  return buffer;
+}
+
+/** With motion turned off there is nothing to follow, so long soundtracks become a single chime. */
+const STILL: Partial<Record<Cue, Cue | null>> = {
+  intro: null, hunt: null, step: null, drop: null, drift: null,
+  arrive: "ding", ride: "ding", opening: "ding", smoke: null, pick: "ding",
+};
+
+/** Starts the sound of an animation. Returns a function that fades it out if the animation is cut short. */
+export function play(wanted: Cue): () => void {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? STILL[wanted] : undefined;
+  const cue = still === undefined ? wanted : still;
+  const audio = cue && effectsLevel > 0 ? context() : null;
+  if (!cue || !audio || !cues) return () => {};
+  session();
+  const out = cues;
+  const asked = performance.now();
+  let source: AudioBufferSourceNode | null = null;
+  let fade: GainNode | null = null;
+  let stopped = false;
+  const begin = () => {
+    if (stopped || source) return;
+    const buffer = bufferOf(audio, cue);
+    // If the phone took a moment to wake its speaker, join in at the right place.
+    const late = (performance.now() - asked) / 1000;
+    if (late >= buffer.duration) return;
+    source = audio.createBufferSource();
+    source.buffer = buffer;
+    fade = audio.createGain();
+    source.connect(fade).connect(out);
+    source.start(0, late);
+  };
+  if (audio.state === "running") begin();
+  else void audio.resume().then(begin, () => {});
+  return () => {
+    stopped = true;
+    if (!source || !fade) return;
+    fade.gain.setTargetAtTime(0, audio.currentTime, 0.04);
+    source.stop(audio.currentTime + 0.25);
+  };
+}
+
+/** Browsers keep a page silent until it is touched. Answers whether sound would be heard right now. */
+export function soundAllowed(): Promise<boolean> {
+  const audio = context();
+  if (!audio) return Promise.resolve(true);
+  if (audio.state === "running") return Promise.resolve(true);
+  return Promise.race([
+    audio.resume().then(() => audio.state === "running", () => false),
+    new Promise<boolean>((done) => setTimeout(() => done(false), 300)),
+  ]);
+}
+
+/** Call from a tap. */
 export function unlockAudio() {
-  playback();
-  const audio = clips.silent;
+  const audio = context();
   if (!audio) return;
-  void audio.play().catch(() => {});
+  session();
+  if (audio.state !== "running") void audio.resume().catch(() => {});
 }
 
-export function playRide() {
-  playClip("ride");
+let warmed = false;
+
+/** Draws the sounds ahead of time, one per pause, so none of them has to be made in the moment. */
+export function warmSounds() {
+  if (warmed) return;
+  warmed = true;
+  const queue = [...ALL_CUES];
+  const next = () => {
+    const cue = queue.shift();
+    if (!cue) return;
+    samples(cue);
+    setTimeout(next, 30);
+  };
+  next();
 }
 
-export function playArrive() {
-  playClip("arrive");
-}
-
-export function playReveal() {
-  playClip("reveal");
+export function setEffectsVolume(level: number) {
+  effectsLevel = Math.min(1, Math.max(0, level));
+  if (ctx && cues) cues.gain.setTargetAtTime(effectsLevel, ctx.currentTime, 0.03);
 }
 
 function ensure() {

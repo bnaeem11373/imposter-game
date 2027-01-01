@@ -1,4 +1,5 @@
 import type { CallOption, DataConnection, MediaConnection, Peer } from "peerjs";
+import { setMicLive } from "./ambience";
 import { shuffle, tallyVotes } from "./rules";
 import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
 
@@ -1075,6 +1076,7 @@ export class OnlineRoom {
     const videoLive = this.stream?.getVideoTracks().some((t) => t.readyState === "live") ?? false;
     if (this.micOn !== audioLive || this.camOn !== videoLive) {
       const prev = this.stream;
+      setMicLive(this.micOn);
       const stream = await this.capture(this.micOn, this.camOn);
       if (this.closed || gen !== this.mediaGen) {
         stream?.getTracks().forEach((t) => t.stop());
@@ -1085,6 +1087,7 @@ export class OnlineRoom {
         this.micOn = false;
         this.camOn = false;
         this.stream = null;
+        setMicLive(false);
         this.dropCalls();
         this.error = "media";
         this.emit();
@@ -1096,6 +1099,7 @@ export class OnlineRoom {
       if (this.micOn && stream.getAudioTracks().length === 0) this.micOn = false;
       this.error = this.error === "media" ? null : this.error;
       if (!this.micOn && !this.camOn) this.stopStream();
+      setMicLive(this.micOn);
     }
     this.retie();
     this.publish();
@@ -1314,6 +1318,7 @@ export class OnlineRoom {
   private stopStream() {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    setMicLive(false);
   }
 
   private fail(error: Exclude<RoomError, null>) {

@@ -4,7 +4,11 @@ import { GameApp } from "@/components/game/game-app";
 import "./styles.css";
 
 const current = [...document.scripts].map((script) => script.src).find((src) => src.includes("/assets/pages-"));
-if (current && sessionStorage.getItem("imposterReloaded") !== "1") {
+// Never reload in the middle of a Google sign-in: its code works only once.
+const signingIn = new URLSearchParams(location.search).has("code");
+if (signingIn) {
+  /* the next visit checks for a newer version */
+} else if (current && sessionStorage.getItem("imposterReloaded") !== "1") {
   void fetch(`${import.meta.env.BASE_URL}?v=${Date.now()}`, { cache: "no-store" })
     .then((res) => res.text())
     .then((html) => {

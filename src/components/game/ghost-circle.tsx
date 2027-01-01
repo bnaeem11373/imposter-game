@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Ghost } from "@/components/game/ghost";
 import { Hoodie } from "@/components/game/hoodie";
+import { play } from "@/game/ambience";
 import { hoodOf, type HoodId } from "@/game/hoodies";
 
 const DRIFT_MS = 6000;
@@ -17,6 +18,13 @@ export function GhostCircle({ players, first, left, total, label }: { players: {
     }, DRIFT_MS);
     return () => clearInterval(id);
   }, [count]);
+
+  const last = useRef(0);
+  useEffect(() => {
+    if (haunt === last.current) return;
+    last.current = haunt;
+    play("drift");
+  }, [haunt]);
 
   const spot = (index: number) => {
     const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;

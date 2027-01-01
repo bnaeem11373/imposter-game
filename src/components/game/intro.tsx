@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Ghost } from "@/components/game/ghost";
 import { Hoodie } from "@/components/game/hoodie";
 import { Fog } from "@/components/game/smoke";
+import { play } from "@/game/ambience";
 import { HOODS } from "@/game/hoodies";
 
 export const INTRO_MS = 4000;
@@ -10,7 +12,24 @@ const CAST = [HOODS[0], HOODS[1], HOODS[2], HOODS[3], HOODS[4]];
 const FAKE = 3;
 
 /** Doors part, eyes light up one by one, the ghost flies through, and one of them is not like the others. */
+/** The shut doors. A phone stays silent until it is touched, so the show waits for a tap. */
+export function IntroDoors({ label, onEnter }: { label: string | null; onEnter: () => void }) {
+  return (
+    <button type="button" className="splash splash-wait" disabled={!label} onClick={onEnter}>
+      <span className="in-door in-door-l" />
+      <span className="in-door in-door-r" />
+      {label ? (
+        <span className="in-call">
+          <span className="in-call-light"><i /></span>
+          <span className="in-call-label">{label}</span>
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 export function Intro({ out, onSkip }: { out: boolean; onSkip: () => void }) {
+  useEffect(() => play("intro"), []);
   return (
     <button type="button" aria-label="Skip" className={`splash ${out ? "splash-out" : ""}`} onClick={onSkip}>
       <span className="in-cam">

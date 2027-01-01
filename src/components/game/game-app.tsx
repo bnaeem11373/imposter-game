@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, Video, VideoOff, X } from "lucide-react";
+import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Plus, Settings, Share, Sun, UserRound, Users, Video, VideoOff, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodies";
-import { playArrive, playRide, setMusicVolume, setVoiceVolume, unlockAudio, watchVoice } from "@/game/ambience";
+import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
+import { isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
+import { AccountSheet } from "@/components/game/account-sheet";
+import { useAccount } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { Hoodie } from "@/components/game/hoodie";
 import { Ghost } from "@/components/game/ghost";
 import { GhostCircle } from "@/components/game/ghost-circle";
-import { Intro, INTRO_MS, INTRO_OUT_MS } from "@/components/game/intro";
+import { Intro, IntroDoors, INTRO_MS, INTRO_OUT_MS } from "@/components/game/intro";
 import { SMOKE_A } from "@/components/game/smoke";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
 
@@ -157,8 +160,17 @@ function useLeft(endsAt: number | null) {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!endsAt) return;
-    const id = setInterval(() => setTick((n) => n + 1), 200);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setTimeout>;
+    // Wake right as each second turns over, so the digits and the countdown sound change on the beat.
+    const next = () => {
+      const toSecond = Math.max(0, endsAt - Date.now()) % 1000;
+      id = setTimeout(() => {
+        setTick((n) => n + 1);
+        next();
+      }, Math.min(200, toSecond + 1));
+    };
+    next();
+    return () => clearTimeout(id);
   }, [endsAt]);
   return endsAt ? Math.max(0, endsAt - Date.now()) : 0;
 }
@@ -293,6 +305,7 @@ export function GameApp() {
   const [dim, setDim] = useState(false);
   const [splash, setSplash] = useState(true);
   const [splashOut, setSplashOut] = useState(false);
+  const [door, setDoor] = useState<"wait" | "tap" | "open">("wait");
   const [mode, setMode] = useState<"local" | "online">("local");
   const [players, setPlayers] = useState<Crew[]>([]);
   const [draft, setDraft] = useState("");
@@ -313,6 +326,9 @@ export function GameApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [effectsVol, setEffectsVol] = useState(1);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const account = useAccount();
   const online = useOnline();
 
   useEffect(() => {
@@ -324,18 +340,47 @@ export function GameApp() {
     setDim(localStorage.getItem("imposterDim") === "1");
     const stored = localStorage.getItem("imposterName");
     if (stored) setName(stored);
-    const room = new URLSearchParams(window.location.search).get("room");
+    const back = isReturning();
+    const room = new URLSearchParams(window.location.search).get("room") || (back ? takeRoomCode() : "");
     if (room) {
       setMode("online");
       setCode(room.toLowerCase());
     }
+    // Coming back from Google, go straight to the account.
+    if (back) {
+      setSplash(false);
+      return;
+    }
+    const effects = savedLevel("imposterEffectsVol", 1);
+    setEffectsVolume(effects);
+    if (effects === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDoor("open");
+      return;
+    }
+    warmSounds();
+    let gone = false;
+    void soundAllowed().then((ok) => { if (!gone) setDoor((cur) => (cur === "wait" ? (ok ? "open" : "tap") : cur)); });
+    return () => { gone = true; };
+  }, []);
+
+  useEffect(() => {
+    if (door !== "open") return;
     const hold = setTimeout(() => setSplashOut(true), INTRO_MS);
     const gone = setTimeout(() => setSplash(false), INTRO_MS + INTRO_OUT_MS);
     return () => {
       clearTimeout(hold);
       clearTimeout(gone);
     };
-  }, []);
+  }, [door]);
+
+  useEffect(() => {
+    if (account.returned) setAccountOpen(true);
+  }, [account.returned]);
+
+  const accountName = account.profile?.name;
+  useEffect(() => {
+    if (accountName && !localStorage.getItem("imposterName")) setName((cur) => cur || accountName);
+  }, [accountName]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -377,6 +422,9 @@ export function GameApp() {
     setMusicVol(musicLevel);
     setVoiceVol(voiceLevel);
     setVoiceVolume(voiceLevel);
+    const effectsLevel = savedLevel("imposterEffectsVol", 1);
+    setEffectsVol(effectsLevel);
+    setEffectsVolume(effectsLevel);
     const probe = document.createElement("audio");
     probe.volume = 0.4;
     const iosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -384,8 +432,11 @@ export function GameApp() {
     const start = () => {
       unlockAudio();
       setMusicVolume(savedLevel("imposterMusicVol", musicLevel));
+      warmSounds();
     };
-    document.addEventListener("pointerdown", start);
+    // iPhones count the end of a touch as the tap, other browsers the start.
+    const taps = ["pointerdown", "click", "keydown"] as const;
+    for (const tap of taps) document.addEventListener(tap, start);
     const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setInstalled(ios || window.matchMedia("(display-mode: standalone)").matches);
     const onPrompt = (event: Event) => {
@@ -394,7 +445,7 @@ export function GameApp() {
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => {
-      document.removeEventListener("pointerdown", start);
+      for (const tap of taps) document.removeEventListener(tap, start);
       window.removeEventListener("beforeinstallprompt", onPrompt);
     };
   }, []);
@@ -403,6 +454,12 @@ export function GameApp() {
     setMusicVol(level);
     localStorage.setItem("imposterMusicVol", String(level));
     setMusicVolume(level);
+  }
+
+  function changeEffects(level: number) {
+    setEffectsVol(level);
+    localStorage.setItem("imposterEffectsVol", String(level));
+    setEffectsVolume(level);
   }
 
   function changeVoice(level: number) {
@@ -445,6 +502,22 @@ export function GameApp() {
   const livePicks = picks.filter((id) => snap?.seats.some((seat) => seat.id === id));
   const left = useLeft(local?.step === "discuss" ? local.endsAt : snap?.phase === "discuss" ? snap.discussEndsAt : null);
 
+  // The last ten seconds are heard as well as seen, each beat on its own digit.
+  const talking = local?.step === "discuss" || (snap?.phase === "discuss" && !!snap.discussEndsAt);
+  const secondsLeft = Math.ceil(left / 1000);
+  const lastBeat = useRef(99);
+  useEffect(() => {
+    if (!talking) {
+      if (lastBeat.current === 1) play("time");
+      lastBeat.current = 99;
+      return;
+    }
+    if (secondsLeft === lastBeat.current) return;
+    lastBeat.current = secondsLeft;
+    if (secondsLeft === 0) play("time");
+    else if (secondsLeft <= 10) play("tick");
+  }, [talking, secondsLeft]);
+
   useEffect(() => {
     if (!snap) return;
     if (snap.phase === "vote") setPicks([]);
@@ -486,7 +559,6 @@ export function GameApp() {
     if (!readyLocal) return;
     const round = pickRound(players.map((player) => player.name), k, map);
     if (!round) return;
-    playArrive();
     setLocal({
       step: "pass",
       players: players.map((player) => ({ ...player })),
@@ -545,11 +617,13 @@ export function GameApp() {
 
   return (
     <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden px-4 pt-[calc(max(0.75rem,env(safe-area-inset-top))+0.7rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {splash && <Intro out={splashOut} onSkip={() => setSplash(false)} />}
+      {splash && (door === "open"
+        ? <Intro out={splashOut} onSkip={() => setSplash(false)} />
+        : <IntroDoors label={door === "tap" ? t(lang, "tapEnter") : null} onEnter={() => { unlockAudio(); setDoor("open"); }} />)}
 
       {!local && !(snap && snap.status !== "error") && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="mb-2 shrink-0 pe-12">
+          <header className="mb-2 shrink-0 pe-24">
             <h1 dir="ltr" className="text-3xl font-extrabold tracking-widest text-primary">IMPOSTER</h1>
           </header>
 
@@ -642,7 +716,7 @@ export function GameApp() {
           onLeave={online.leave}
           onMic={() => online.mic(!snap.micOn)}
           onCam={() => online.cam(!snap.camOn)}
-          onStart={() => { playRide(); online.start({ k, discussMs: seconds * 1000, categories: map }); }}
+          onStart={() => { online.start({ k, discussMs: seconds * 1000, categories: map }); }}
           onReady={online.ready}
           onForce={online.forceDiscuss}
           onBegin={online.beginTalk}
@@ -717,6 +791,10 @@ export function GameApp() {
               <span className="mb-2 flex justify-between"><span>{t(lang, "musicVolume")}</span><span className="text-muted">{Math.round(musicVol * 100)}</span></span>
               <input type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => changeMusic(Number(e.target.value) / 100)} className="w-full accent-[var(--color-primary)]" />
             </label>
+            <label className="mb-4 block text-sm">
+              <span className="mb-2 flex justify-between"><span>{t(lang, "effectsVolume")}</span><span className="text-muted">{Math.round(effectsVol * 100)}</span></span>
+              <input type="range" min={0} max={100} value={Math.round(effectsVol * 100)} onChange={(e) => changeEffects(Number(e.target.value) / 100)} onPointerUp={() => play("ding")} className="w-full accent-[var(--color-primary)]" />
+            </label>
             {voiceWorks && (
               <label className="mb-4 block text-sm">
                 <span className="mb-2 flex justify-between"><span>{t(lang, "playerVolume")}</span><span className="text-muted">{Math.round(voiceVol * 100)}</span></span>
@@ -726,6 +804,17 @@ export function GameApp() {
             <Btn onClick={() => setSettingsOpen(false)}>{t(lang, "gotIt")}</Btn>
           </div>
         </div>
+      )}
+
+      {accountOpen && (
+        <AccountSheet lang={lang} account={account} onSignIn={() => { keepRoomCode(code); void account.signIn(); }} onClose={() => setAccountOpen(false)} />
+      )}
+
+      {!splash && !local && !(snap && snap.status !== "error") && (
+        <button type="button" aria-label={t(lang, account.status === "ready" ? "friends" : "account")} className="fixed top-[calc(max(0.75rem,env(safe-area-inset-top))+0.35rem)] end-[4.25rem] z-30 grid size-11 place-items-center rounded-full border border-line bg-bg text-primary" onClick={() => setAccountOpen(true)}>
+          {account.status === "ready" ? <Users className="size-4" /> : <UserRound className="size-4" />}
+          {account.friends.some((friend) => friend.state === "asked_me") && <span className="absolute end-0 top-0 size-3 rounded-full bg-danger" />}
+        </button>
       )}
 
       {!splash && (
@@ -752,6 +841,7 @@ const SPARKS: [string, string, string][] = [
 
 function GhostCall({ lang, name, hood, children }: { lang: Lang; name: string; hood: HoodId; children?: ReactNode }) {
   const paint = hoodOf(hood);
+  useEffect(() => play("pick"), []);
   return (
     <section className="pick-screen">
       <span className="reveal-flash pick-flash" />
@@ -820,7 +910,6 @@ function LocalScreen({
         onPick={(picked) => patch({ step: "seen", index: round.players.findIndex((player) => player.name === picked) })}
         onHide={() => {
           const seen = round.seen.includes(name) ? round.seen : [...round.seen, name];
-          if (seen.length < round.players.length) playRide();
           patch(seen.length === round.players.length ? { step: "cover", seen } : { step: "ride", seen });
         }}
       />
@@ -876,8 +965,8 @@ function LocalScreen({
     return (
       <section key="verdict" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
         <p className="text-4xl font-extrabold">{t(lang, "whoWon")}</p>
-        <Btn onClick={() => { playRide(); patch({ step: "reveal", crewWon: true }); }}>{t(lang, "crewWins")}</Btn>
-        <Btn tone="danger" onClick={() => { playRide(); patch({ step: "reveal", crewWon: false }); }}>{t(lang, "imposterWins")}</Btn>
+        <Btn onClick={() => patch({ step: "reveal", crewWon: true })}>{t(lang, "crewWins")}</Btn>
+        <Btn tone="danger" onClick={() => patch({ step: "reveal", crewWon: false })}>{t(lang, "imposterWins")}</Btn>
       </section>
     );
   }

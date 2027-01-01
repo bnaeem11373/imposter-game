@@ -9,6 +9,7 @@ Pass-the-phone and online party game. Crew members get a secret word. Imposters 
 - One phone: add names, pass the phone, reveal each role, discuss, vote.
 - Online: the host shares a 4-character room code. Camera and mic are optional. A portrait shows when the camera is off.
 - Languages: English, Urdu, and Arabic.
+- Accounts are optional. Sign in with Google, pick a unique handle, and add friends by handle.
 
 ## Run it locally
 
@@ -20,3 +21,15 @@ npm run dev
 Open port 8080.
 
 `npm run build:pages` builds the static site in `dist-pages`. Pushes to `main` publish that build to GitHub Pages.
+
+## Accounts
+
+Accounts live in the same Supabase project as Safarpolis and Saap Seedhi, so one Google login is shared by all three games. The tables and rules are in `supabase/migrations`.
+
+- Deleting an Imposter account deletes only its `imposter_profiles` row (friend links go with it). Never delete the login itself: the other games' accounts hang on it.
+- Sign out with `scope: "local"`, or the player is signed out of the other games too.
+- If the login is deleted from another game, the Imposter account is kept and comes back when the same Google account signs in.
+
+## Sound
+
+`src/game/cues.ts` draws the sound of each animation, timed to the keyframes in `src/styles.css`. Change one and change the other: `npm run test:game` fails if the main times drift apart. Crew and imposters must always hear the same thing before the reveal.
