@@ -16,7 +16,9 @@ function context() {
   if (ctx && master) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
+  session();
   ctx = new AC();
+  document.addEventListener("visibilitychange", rest);
   master = ctx.createGain();
   master.gain.value = musicLevel;
   master.connect(ctx.destination);
@@ -47,12 +49,18 @@ function tone(freq: number, seconds: number, amount: number) {
 }
 
 let micLive = false;
+let voicesLive = false;
 
-/** On iPhone this lets the game be heard with the silent switch on, without cutting off a live mic. */
+/**
+ * Tells an iPhone what kind of sound this is. "ambient" is what games use: it follows the silent switch,
+ * plays along with the player's own music, and stays out of the music controls on the lock screen.
+ * "playback" would put the game there like a song. Friends talking are left to the phone ("auto"),
+ * so they are heard with the silent switch on.
+ */
 function session() {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   try {
-    const type = micLive ? "play-and-record" : "playback";
+    const type = micLive ? "play-and-record" : voicesLive ? "auto" : "ambient";
     if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type;
   } catch { /* older phones */ }
 }
@@ -61,6 +69,25 @@ function session() {
 export function setMicLive(live: boolean) {
   micLive = live;
   if (ctx) session();
+}
+
+/** Call when somebody else in the room turns their mic on, and when the last one turns it off. */
+export function setVoicesLive(live: boolean) {
+  voicesLive = live;
+  if (ctx) session();
+}
+
+let resting: ReturnType<typeof setTimeout> | null = null;
+
+/** Stops the sound engine while there is nothing to hear: both switches off, or the game out of sight. */
+function rest() {
+  if (resting) clearTimeout(resting);
+  resting = null;
+  if (!ctx) return;
+  if (document.hidden) void ctx.suspend().catch(() => {});
+  else if (musicLevel > 0 || effectsLevel > 0) void ctx.resume().catch(() => {});
+  // Long enough for the fade to finish.
+  else resting = setTimeout(() => void ctx?.suspend().catch(() => {}), 700);
 }
 
 const buffers = new Map<Cue, AudioBuffer>();
@@ -86,7 +113,7 @@ const STILL: Partial<Record<Cue, Cue | null>> = {
 export function play(wanted: Cue): () => void {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? STILL[wanted] : undefined;
   const cue = still === undefined ? wanted : still;
-  const audio = cue && effectsLevel > 0 ? context() : null;
+  const audio = cue && effectsLevel > 0 && !document.hidden ? context() : null;
   if (!cue || !audio || !cues) return () => {};
   session();
   const out = cues;
@@ -132,7 +159,7 @@ export function unlockAudio() {
   const audio = context();
   if (!audio) return;
   session();
-  if (audio.state !== "running") void audio.resume().catch(() => {});
+  if (audio.state !== "running" && (musicLevel > 0 || effectsLevel > 0)) void audio.resume().catch(() => {});
 }
 
 let warmed = false;
@@ -154,32 +181,31 @@ export function warmSounds() {
 export function setEffectsVolume(level: number) {
   effectsLevel = Math.min(1, Math.max(0, level));
   if (ctx && cues) cues.gain.setTargetAtTime(effectsLevel, ctx.currentTime, 0.03);
+  rest();
 }
 
-function ensure() {
-  const audio = context();
-  if (!audio || timer) return audio;
-  tone(110, 12, 0.16);
-  tone(164.81, 12, 0.08);
-  const play = () => {
-    tone(110, 8, 0.1);
-    tone(164.81, 8, 0.05);
-    const note = PHRASE[step % PHRASE.length] ?? 220;
-    step += 1;
-    tone(note, 3.4, 0.22);
-  };
-  play();
-  timer = setInterval(play, 3600);
-  return audio;
+function phrase() {
+  // Notes written while the clock stands still would all sound at once later.
+  if (!ctx || musicLevel === 0 || ctx.state !== "running") return;
+  tone(110, 8, 0.1);
+  tone(164.81, 8, 0.05);
+  const note = PHRASE[step % PHRASE.length] ?? 220;
+  step += 1;
+  tone(note, 3.4, 0.22);
 }
 
 export function setMusicVolume(level: number) {
+  const wasOff = musicLevel === 0 || !timer;
   musicLevel = Math.min(1, Math.max(0, level));
-  const audio = ensure();
+  const audio = context();
   if (!audio || !master) return;
-  void audio.resume();
+  rest();
   master.gain.cancelScheduledValues(audio.currentTime);
   master.gain.setTargetAtTime(musicLevel, audio.currentTime, 0.15);
+  if (!wasOff || musicLevel === 0) return;
+  if (timer) clearInterval(timer);
+  timer = setInterval(phrase, 3600);
+  void audio.resume().then(phrase, () => {});
 }
 
 export function setVoiceVolume(level: number) {

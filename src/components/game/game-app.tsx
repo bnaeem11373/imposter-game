@@ -5,7 +5,7 @@ import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId, type Look, type OutfitId } from "@/game/hoodies";
 import { keepLookFor, keepMyLook, lookFor, myLook } from "@/game/looks";
-import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
+import { play, setEffectsVolume, setMusicVolume, setVoicesLive, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
 import { hasSavedSession, isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
 import { CharacterSheet } from "@/components/game/character-sheet";
 import { FriendsPage } from "@/components/game/friends-page";
@@ -733,6 +733,9 @@ export function GameApp() {
     setInvited([]);
     void endInvites();
   }, [shut, snap?.status, invited, endInvites]);
+
+  const hearing = snap?.status === "in-room" && snap.seats.some((seat) => seat.id !== snap.selfId && seat.mic);
+  useEffect(() => setVoicesLive(hearing), [hearing]);
 
   const playWith = (handles: string[]) => {
     setMode("online");
