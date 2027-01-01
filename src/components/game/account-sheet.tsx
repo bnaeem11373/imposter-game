@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, Pencil, UserPlus, X } from "lucide-react";
+import { Hoodie } from "@/components/game/hoodie";
+import { hoodOf, type Look } from "@/game/hoodies";
 import type { Account, Friend, Profile } from "@/components/game/use-account";
 import { cleanHandle, HANDLE_MAX, isHandle } from "@/game/handle";
 import { t, type Key, type Lang } from "@/game/i18n";
@@ -9,7 +11,7 @@ const FIELD = "min-h-12 w-full min-w-0 rounded-card border border-line bg-bg px-
 const MAIN = "min-h-12 w-full rounded-card bg-primary px-4 text-base font-semibold text-bg disabled:opacity-40";
 const PLAIN = "min-h-12 w-full rounded-card border border-line px-4 text-sm font-semibold text-fg disabled:opacity-40";
 
-export function AccountSheet({ lang, account, onSignIn, onClose }: { lang: Lang; account: Account; onSignIn: () => void; onClose: () => void }) {
+export function AccountSheet({ lang, account, look, onDress, onSignIn, onClose }: { lang: Lang; account: Account; look: Look; onDress: () => void; onSignIn: () => void; onClose: () => void }) {
   const [view, setView] = useState<"friends" | "edit" | "delete">("friends");
   const { status, error, clearError, refresh } = account;
 
@@ -58,6 +60,7 @@ export function AccountSheet({ lang, account, onSignIn, onClose }: { lang: Lang;
             intro={<p className="text-sm leading-relaxed text-muted">{t(lang, "createHint")} <bdi dir="ltr" className="break-all text-fg">{account.email}</bdi></p>}
             cancel="signOut"
             onCancel={() => void account.signOut()}
+            onDone={onDress}
           />
         ) : null}
         {status === "ready" && account.profile ? (
@@ -69,7 +72,7 @@ export function AccountSheet({ lang, account, onSignIn, onClose }: { lang: Lang;
           ) : view === "delete" ? (
             <DeleteAccount lang={lang} account={account} onKeep={() => go("edit")} />
           ) : (
-            <Friends lang={lang} account={account} profile={account.profile} onEdit={() => go("edit")} />
+            <Friends lang={lang} account={account} profile={account.profile} look={look} onDress={onDress} onEdit={() => go("edit")} />
           )
         ) : null}
 
@@ -161,7 +164,8 @@ function HandleField({ value, onChange, label }: { value: string; onChange: (nex
   );
 }
 
-function Friends({ lang, account, profile, onEdit }: { lang: Lang; account: Account; profile: Profile; onEdit: () => void }) {
+function Friends({ lang, account, profile, look, onDress, onEdit }: { lang: Lang; account: Account; profile: Profile; look: Look; onDress: () => void; onEdit: () => void }) {
+  const paint = hoodOf(look.hood ?? "cyan");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Key | null>(null);
@@ -191,6 +195,7 @@ function Friends({ lang, account, profile, onEdit }: { lang: Lang; account: Acco
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2 rounded-card border border-line bg-bg px-3 py-2">
+        <button type="button" aria-label={t(lang, "character")} onClick={onDress} className="grid h-14 w-11 shrink-0 place-items-center"><Hoodie color={paint.hex} eye={paint.eye} outfit={look.outfit} className="h-14" /></button>
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold"><bdi>{profile.name}</bdi></p>
           <p dir="ltr" className="truncate text-sm text-primary rtl:text-right">@{profile.handle}</p>
@@ -290,7 +295,7 @@ function DeleteAccount({ lang, account, onKeep }: { lang: Lang; account: Account
   );
 }
 
-function GoogleButton({ lang, onSignIn }: { lang: Lang; onSignIn: () => void }) {
+export function GoogleButton({ lang, onSignIn }: { lang: Lang; onSignIn: () => void }) {
   return (
     <button type="button" className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-card border border-[#747775] bg-white px-4 text-base font-semibold text-[#1f1f1f]" onClick={onSignIn}>
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>

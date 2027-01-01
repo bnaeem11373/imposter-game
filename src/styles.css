@@ -813,6 +813,25 @@ html[lang="ar"] .look-kicker {
   overflow: auto;
 }
 
+/* A little home screen for the install guide, with the game landing on it. */
+.guide-home {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem 0.4rem;
+  padding: 0.65rem 0.9rem 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 20% 0%, #2a6f9f, transparent 60%), radial-gradient(ellipse at 90% 100%, #7a1f45, transparent 62%), #0d1c33;
+}
+.guide-app { display: grid; justify-items: center; gap: 0.25rem; }
+.guide-app :is(i, img) { width: 2.5rem; height: 2.5rem; border-radius: 0.58rem; }
+.guide-app i { background: rgba(255, 255, 255, 0.13); }
+.guide-app em { width: 1.7rem; height: 0.28rem; margin: 0.28rem 0; border-radius: 1rem; background: rgba(255, 255, 255, 0.13); }
+.guide-app b { font-family: Outfit, sans-serif; font-size: 0.62rem; font-weight: 600; line-height: 0.84rem; color: #fff; }
+.guide-app img { box-shadow: 0 0 0.9rem rgba(56, 189, 248, 0.55); }
+.look-drop { animation: look-swap 0.4s ease-out both; }
+.guide-cast { height: 9rem; gap: 0.25rem; }
+
 /* Dressing room. The stage gives way first, so the outfits stay in view on a short phone. */
 .look-card { height: 46rem; overflow: hidden; }
 .look-stage {

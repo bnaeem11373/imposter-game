@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { clearReturn, getClient, hasSavedSession, isReturning, returnAddress } from "@/game/account";
+import { hoodFrom, outfitFrom, type Look } from "@/game/hoodies";
 import type { Key } from "@/game/i18n";
 import { cleanName } from "@/game/online-room";
 
 /** out: not signed in. fresh: signed in with Google, no Imposter account yet. stuck: could not be loaded. */
 export type AccountStatus = "loading" | "out" | "fresh" | "ready" | "stuck";
 export type Profile = { handle: string; name: string };
+/** look is null until they pick a character. */
+export type OwnProfile = Profile & { look: Look | null };
 export type Friend = Profile & { state: "friend" | "asked_me" | "waiting" };
 
-const COLUMNS = "handle, name";
+const COLUMNS = "handle, name, outfit, hood";
 const FRIEND_ERRORS: Record<string, Key> = { not_found: "friendNotFound", own_handle: "friendSelf", too_many: "friendTooMany" };
+
+function profileFrom(row: unknown): OwnProfile | null {
+  if (!row) return null;
+  const { handle, name, outfit, hood } = row as Profile & { outfit: string | null; hood: string | null };
+  return { handle, name, look: outfit ? { outfit: outfitFrom(outfit), hood: hoodFrom(hood) } : null };
+}
 
 /** What the login server answers once the login itself has been deleted or ended. */
 function loginGone(error: { name: string; code?: string }) {
@@ -30,7 +39,7 @@ function firstName(user: User | null) {
 export function useAccount() {
   const [status, setStatus] = useState<AccountStatus>("out");
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [returned, setReturned] = useState(false);
   const [error, setError] = useState<Key | null>(null);
@@ -101,7 +110,7 @@ export function useAccount() {
         if (reclaimed.data) row = await find();
         if (row.error) throw row.error;
       }
-      setProfile((row.data as Profile | null) ?? null);
+      setProfile(profileFrom(row.data));
       setStatus(row.data ? "ready" : "fresh");
       if (row.data) void loadFriends();
       return "in";
@@ -181,7 +190,7 @@ export function useAccount() {
         if (!profile && row.error.code === "23505") return (await load()) === "in";
         throw row.error;
       }
-      setProfile(row.data as Profile);
+      setProfile(profileFrom(row.data));
       setStatus("ready");
       return true;
     } catch {
@@ -189,6 +198,16 @@ export function useAccount() {
       return false;
     }
   }, [userId, profile, load]);
+
+  /** Quiet on failure: the phone has the character too, and the next change tries again. */
+  const saveLook = useCallback(async (look: Look) => {
+    if (!userId) return;
+    try {
+      const sb = await getClient();
+      const row = await sb.from("imposter_profiles").update({ outfit: look.outfit, hood: look.hood ?? null }).eq("user_id", userId).select(COLUMNS).single();
+      if (!row.error) setProfile(profileFrom(row.data));
+    } catch { /* see above */ }
+  }, [userId]);
 
   /** null when the answer could not be fetched. The database has the last word when saving. */
   const isFree = useCallback(async (handle: string): Promise<boolean | null> => {
@@ -253,9 +272,9 @@ export function useAccount() {
     status, profile, friends, returned, error,
     email: user?.email ?? "",
     suggestedName: firstName(user),
-    signIn, signOut, retry: load, save, isFree, remove, addFriend, removeFriend, refresh: loadFriends,
+    signIn, signOut, retry: load, save, saveLook, isFree, remove, addFriend, removeFriend, refresh: loadFriends,
     clearError: () => setError(null),
-  }), [status, profile, friends, returned, error, user, signIn, signOut, load, save, isFree, remove, addFriend, removeFriend, loadFriends]);
+  }), [status, profile, friends, returned, error, user, signIn, signOut, load, save, saveLook, isFree, remove, addFriend, removeFriend, loadFriends]);
 }
 
 export type Account = ReturnType<typeof useAccount>;

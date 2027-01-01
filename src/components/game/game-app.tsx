@@ -6,11 +6,12 @@ import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId, type Look, type OutfitId } from "@/game/hoodies";
 import { keepLookFor, keepMyLook, lookFor, myLook } from "@/game/looks";
 import { play, setEffectsVolume, setMusicVolume, setVoiceVolume, soundAllowed, unlockAudio, warmSounds, watchVoice } from "@/game/ambience";
-import { isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
+import { hasSavedSession, isReturning, keepRoomCode, takeRoomCode } from "@/game/account";
 import { CharacterSheet } from "@/components/game/character-sheet";
 import { AccountSheet } from "@/components/game/account-sheet";
 import { useAccount } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
+import { HomeGuide, isIphone } from "@/components/game/home-guide";
 import { Hoodie } from "@/components/game/hoodie";
 import { Ghost } from "@/components/game/ghost";
 import { GhostCircle } from "@/components/game/ghost-circle";
@@ -57,6 +58,14 @@ function savedLevel(key: string, fallback: number) {
   const raw = localStorage.getItem(key);
   const level = raw === null ? NaN : Number(raw);
   return Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : fallback;
+}
+
+/** The guide opens by itself once in the browser, and once more in the installed game for the sign-in tip. */
+const GUIDE_KEY = "imposterGuide";
+type Guide = "steps" | "tip";
+
+function guideSeen(kind: Guide) {
+  return (localStorage.getItem(GUIDE_KEY) ?? "").split(",").includes(kind);
 }
 
 function useOnline() {
@@ -332,7 +341,9 @@ export function GameApp() {
   const [voiceVol, setVoiceVol] = useState(1);
   const [voiceWorks, setVoiceWorks] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [installOpen, setInstallOpen] = useState(false);
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const [greet, setGreet] = useState<Guide | null>(null);
+  const [canPrompt, setCanPrompt] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [effectsVol, setEffectsVol] = useState(1);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -353,10 +364,15 @@ export function GameApp() {
     const stored = localStorage.getItem("imposterName");
     if (stored) setName(stored);
     const back = isReturning();
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+    const kind: Guide = !standalone && (isIphone() || /Android/.test(navigator.userAgent)) ? "steps" : "tip";
     const room = new URLSearchParams(window.location.search).get("room") || (back ? takeRoomCode() : "");
     if (room) {
       setMode("online");
       setCode(room.toLowerCase());
+    } else if (!back && !guideSeen(kind) && !(kind === "tip" && hasSavedSession())) {
+      // Someone with a room code wants to get in, so the guide waits for another day.
+      setGreet(kind);
     }
     // Coming back from Google, go straight to the account.
     if (back) {
@@ -439,8 +455,7 @@ export function GameApp() {
     setEffectsVolume(effectsLevel);
     const probe = document.createElement("audio");
     probe.volume = 0.4;
-    const iosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    setVoiceWorks(!iosDevice && Math.abs(probe.volume - 0.4) < 0.05);
+    setVoiceWorks(!isIphone() && Math.abs(probe.volume - 0.4) < 0.05);
     const start = () => {
       unlockAudio();
       setMusicVolume(savedLevel("imposterMusicVol", musicLevel));
@@ -454,6 +469,7 @@ export function GameApp() {
     const onPrompt = (event: Event) => {
       event.preventDefault();
       installPrompt.current = event as Event & { prompt: () => Promise<void> };
+      setCanPrompt(true);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => {
@@ -482,12 +498,17 @@ export function GameApp() {
 
   async function addHome() {
     const prompt = installPrompt.current;
-    if (prompt) {
-      await prompt.prompt();
-      installPrompt.current = null;
-      return;
-    }
-    setInstallOpen(true);
+    if (!prompt) return setGuide("steps");
+    // A browser lets each offer be used once.
+    installPrompt.current = null;
+    setCanPrompt(false);
+    await prompt.prompt();
+  }
+
+  function closeGuide(kind: Guide) {
+    if (!guideSeen(kind)) localStorage.setItem(GUIDE_KEY, [localStorage.getItem(GUIDE_KEY), kind].filter(Boolean).join(","));
+    setGuide(null);
+    setGreet(null);
   }
 
   useEffect(() => {
@@ -634,6 +655,39 @@ export function GameApp() {
     return { look: mine, hood: hoods.get(snap.selfId) ?? "cyan", taken: snap.seats.filter((seat) => seat.id !== snap.selfId).map((seat) => hoods.get(seat.id) ?? "cyan") };
   })();
 
+  // The account keeps the character: its own comes first, then every later change is saved to it.
+  const playing = !!snap && snap.status !== "error" && snap.phase !== "lobby";
+  const { status: accountStatus, profile: ownProfile, saveLook } = account;
+  const pulled = useRef(false);
+  useEffect(() => {
+    if (accountStatus !== "ready" || !ownProfile) {
+      pulled.current = false;
+      return;
+    }
+    if (playing) return;
+    const saved = ownProfile.look;
+    if (!pulled.current) {
+      pulled.current = true;
+      if (saved) {
+        dressMe(saved);
+        return;
+      }
+    }
+    if (mine.outfit === (saved?.outfit ?? "hoodie") && mine.hood === saved?.hood) return;
+    const id = setTimeout(() => void saveLook(mine), 600);
+    return () => clearTimeout(id);
+    // dressMe only stores and sends the look it is given.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountStatus, ownProfile, mine, playing, saveLook]);
+
+  const atHome = !splash && !local && !(snap && snap.status !== "error");
+  const greeting = atHome && !accountOpen && !dressing && !rulesOpen && !settingsOpen && !catOpen && account.status !== "loading" && !(greet === "tip" && account.status !== "out") ? greet : null;
+  const showGuide = guide ?? greeting;
+  const signIn = () => {
+    keepRoomCode(code);
+    void account.signIn();
+  };
+
   const settings = (
     <div className="grid grid-cols-3 gap-2">
       <button type="button" className="flex min-h-14 flex-col items-center justify-center rounded-card border border-line bg-surface px-2 py-1.5 text-center" onClick={() => setK((n) => (n === 1 ? 2 : 1))}>
@@ -726,7 +780,7 @@ export function GameApp() {
 
           <div className="flex shrink-0 flex-col gap-2 pt-2">
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
-            {!installed && <Btn tone="ghost" onClick={() => void addHome()}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
+            {!installed && <Btn tone="ghost" onClick={() => setGuide("steps")}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
           </div>
         </div>
       )}
@@ -805,14 +859,15 @@ export function GameApp() {
           </div>
         </div>
       )}
-      {installOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-center sheet-back p-4">
-          <div className="sheet-card w-full max-w-sm rounded-card border border-line bg-surface p-5">
-            <h2 className="mb-3 text-xl font-bold text-primary">{t(lang, "addHome")}</h2>
-            <p className="text-sm leading-relaxed text-fg">{t(lang, "addHomeHelp")}</p>
-            <div className="mt-4"><Btn onClick={() => setInstallOpen(false)}>{t(lang, "gotIt")}</Btn></div>
-          </div>
-        </div>
+      {showGuide && (
+        <HomeGuide
+          lang={lang}
+          steps={showGuide === "steps"}
+          signedIn={account.status !== "out"}
+          onAdd={canPrompt ? () => void addHome() : undefined}
+          onSignIn={() => { closeGuide(showGuide); signIn(); }}
+          onClose={() => closeGuide(showGuide)}
+        />
       )}
 
       {settingsOpen && (
@@ -853,7 +908,7 @@ export function GameApp() {
       )}
 
       {accountOpen && (
-        <AccountSheet lang={lang} account={account} onSignIn={() => { keepRoomCode(code); void account.signIn(); }} onClose={() => setAccountOpen(false)} />
+        <AccountSheet lang={lang} account={account} look={mine} onDress={() => { setAccountOpen(false); setDressing("me"); }} onSignIn={signIn} onClose={() => setAccountOpen(false)} />
       )}
 
       {!splash && !local && !(snap && snap.status !== "error") && (
