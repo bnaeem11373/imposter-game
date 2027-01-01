@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Imposter">
-  <rect width="32" height="32" rx="7" fill="#071422"/>
-  <rect x="5" y="11" width="22" height="11" rx="5.5" fill="#38bdf8"/>
-  <path d="M11 7.5 L21 24.5" fill="none" stroke="#f07178" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Imposter">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6faff"/><stop offset="1" stop-color="#a8b8ff"/></linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="#071422"/>
+  <g transform="translate(0 -15)">
+    <path d="M16 124C12 78 30 36 60 28c30 8 48 50 44 96-10-14-26-20-44-20s-34 6-44 20z" fill="url(#g)"/>
+    <path d="M32 118c6-30 16-46 28-48 12 2 22 18 28 48-10-10-22-14-28-14s-18 4-28 14z" fill="#05070c"/>
+    <ellipse cx="50.5" cy="92" rx="6.5" ry="4.4" transform="rotate(14 50.5 92)" fill="#67e8f9"/>
+    <ellipse cx="69.5" cy="92" rx="6.5" ry="4.4" transform="rotate(-14 69.5 92)" fill="#67e8f9"/>
+  </g>
 </svg>

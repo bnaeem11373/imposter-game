@@ -13,6 +13,7 @@ export function Hoodie({ color, eye, out = false, className }: { color: string; 
       <path d="M88 118c18 10 24 40 14 62l-18 6c4-22 0-42-14-54z" fill={color} />
       <path d="M26 172h16l3 12H24z" fill={ink} opacity="0.55" />
       <path d="M78 172h16l3 12H76z" fill={ink} opacity="0.55" />
+      <path d="M30 98h60l4 12-6 24H32l-6-24z" fill={ink} />
       <path d="M22 114c2 22-2 46 10 68h56c12-22 8-46 10-68-12 16-64 16-76 0z" fill={color} />
       <path d="M32 170h56v12H32z" fill={ink} opacity="0.28" />
       <path d="M38 132c2 6 10 10 22 10s20-4 22-10v24c-8 10-36 10-44 0z" fill={ink} opacity="0.24" />

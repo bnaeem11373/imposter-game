@@ -7,6 +7,10 @@ import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId } from "@/game/hoodi
 import { playArrive, playRide, setMusicVolume, setVoiceVolume, unlockAudio, watchVoice } from "@/game/ambience";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { Hoodie } from "@/components/game/hoodie";
+import { Ghost } from "@/components/game/ghost";
+import { GhostCircle } from "@/components/game/ghost-circle";
+import { Intro, INTRO_MS, INTRO_OUT_MS } from "@/components/game/intro";
+import { SMOKE_A } from "@/components/game/smoke";
 import { Elevator, RevealLift, RoleLift } from "@/components/game/elevator";
 
 type Step = "pass" | "seen" | "ride" | "cover" | "table" | "ready" | "discuss" | "verdict" | "reveal";
@@ -325,8 +329,8 @@ export function GameApp() {
       setMode("online");
       setCode(room.toLowerCase());
     }
-    const hold = setTimeout(() => setSplashOut(true), 3000);
-    const gone = setTimeout(() => setSplash(false), 3400);
+    const hold = setTimeout(() => setSplashOut(true), INTRO_MS);
+    const gone = setTimeout(() => setSplash(false), INTRO_MS + INTRO_OUT_MS);
     return () => {
       clearTimeout(hold);
       clearTimeout(gone);
@@ -541,31 +545,7 @@ export function GameApp() {
 
   return (
     <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden px-4 pt-[calc(max(0.75rem,env(safe-area-inset-top))+0.7rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {splash && (
-        <button type="button" aria-label="Skip" className={`splash ${splashOut ? "splash-out" : ""}`} onClick={() => setSplash(false)}>
-          <span className="splash-stage">
-            <span className="splash-glow" />
-            <span className="splash-float">
-              <span className="splash-smoke" aria-hidden>
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left" />
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right" />
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left smoke-low" />
-                <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right smoke-low" />
-              </span>
-              <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="splash-ghost" />
-            </span>
-          </span>
-          <h1 className="splash-word" dir="ltr">
-            {"IMPOSTER".split("").map((letter, index) => (
-              <span key={index} style={{ ["--i" as string]: index }}>{letter}</span>
-            ))}
-          </h1>
-          <p className="splash-tag">FIND THE FAKE</p>
-          <span className="splash-track" aria-hidden>
-            <span className="splash-bar" />
-          </span>
-        </button>
-      )}
+      {splash && <Intro out={splashOut} onSkip={() => setSplash(false)} />}
 
       {!local && !(snap && snap.status !== "error") && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -614,8 +594,8 @@ export function GameApp() {
               ) : (
                 <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addPlayer(); }}>
                   <label className="sr-only" htmlFor="player">{t(lang, "addPlayer")}</label>
-                  <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
-                  <button type="submit" aria-label={t(lang, "addPlayer")} disabled={!draft.trim()} className="grid size-11 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><Plus /></button>
+                  <input id="player" value={draft} maxLength={20} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, "addPlayer")} className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base outline-none focus:border-primary" />
+                  <button type="submit" aria-label={t(lang, "addPlayer")} disabled={!draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-card bg-primary text-bg disabled:opacity-40"><Plus /></button>
                 </form>
               )}
               {settings}
@@ -781,11 +761,11 @@ function GhostCall({ lang, name, hood, children }: { lang: Lang; name: string; h
         <span key={index} className="reveal-spark" style={{ ["--x" as string]: x, ["--y" as string]: y, background: color, animationDelay: `${index * 25}ms` }} />
       ))}
       <span className="splash-smoke" aria-hidden>
-        <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-left" />
-        <img src={`${import.meta.env.BASE_URL}splash/smoke-a.png?v=1`} alt="" className="smoke-side smoke-right" />
+        <img src={SMOKE_A} alt="" className="smoke-side smoke-left" />
+        <img src={SMOKE_A} alt="" className="smoke-side smoke-right" />
       </span>
       <span className="float-face">
-        <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="pick-ghost" />
+        <Ghost className="pick-ghost" />
       </span>
       <p className={`pick-kicker ${lang === "en" ? "pick-kicker-en uppercase" : ""}`}>{t(lang, "ghostPicks")}</p>
       <Hoodie color={paint.hex} eye={paint.eye} className="pick-hood" />
@@ -881,16 +861,13 @@ function LocalScreen({
 
   if (round.step === "discuss") {
     return (
-      <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="flex items-center justify-center gap-2 text-sm text-muted">
-          {speakerPaint ? <Hoodie color={speakerPaint.hex} eye={speakerPaint.eye} className="h-12 w-8" /> : null}
-          <span dir="auto" className="font-bold text-fg">{round.first}</span>
-          <span>· {t(lang, "speaksFirst")}</span>
+      <section key="discuss" className="stage-in flex min-h-0 flex-1 flex-col items-center gap-2 text-center">
+        <h2 className="shrink-0 text-2xl font-bold text-primary">{t(lang, "discussion")}</h2>
+        <GhostCircle players={round.players} first={round.first} left={left} total={seconds * 1000} label={clock(left)} />
+        <p className="relative shrink-0 text-sm text-muted">
+          <span dir="auto" className="font-bold text-fg">{round.first}</span> · {t(lang, "speaksFirst")}
         </p>
-        <h2 className="text-3xl font-bold text-primary">{t(lang, "discussion")}</h2>
-        <p className={`clock text-6xl font-extrabold ${left <= 10_000 ? "clock-urgent text-danger" : "text-primary"}`}>{clock(left)}</p>
-        <p className="text-sm text-muted">{t(lang, "discussHint")}</p>
-        <Btn onClick={() => patch({ step: "verdict", endsAt: null })}>{t(lang, "revealNow")}</Btn>
+        <div className="relative w-full shrink-0"><Btn onClick={() => patch({ step: "verdict", endsAt: null })}>{t(lang, "revealNow")}</Btn></div>
       </section>
     );
   }
@@ -907,8 +884,8 @@ function LocalScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <h2 className={`shrink-0 text-center text-3xl font-extrabold ${round.crewWon ? "text-good" : "text-danger"}`}>{round.crewWon ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
       <RevealLift
+        title={round.crewWon ? t(lang, "crewWins") : t(lang, "imposterWins")}
         players={round.players}
         imposters={round.imposters}
         crewWins={round.crewWon === true}
@@ -1027,8 +1004,10 @@ function OnlineScreen(props: {
 
       {snap.phase === "discuss" && !snap.discussEndsAt && firstSeat && (
         <div className="flex min-h-fit flex-1 flex-col items-center justify-center gap-3 text-center [@media(max-height:700px)]:gap-1">
-          <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="h-16 w-16 object-contain [@media(max-height:700px)]:hidden" />
-          <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28 [@media(max-height:700px)]:h-14" />
+          <div className="flex items-end justify-center" dir="ltr">
+            <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-28 [@media(max-height:820px)]:h-24 [@media(max-height:700px)]:h-14" />
+            <Ghost className="-ml-2 mb-4 h-28 [@media(max-height:820px)]:h-24 [@media(max-height:700px)]:mb-2 [@media(max-height:700px)]:h-14" />
+          </div>
           <p dir="auto" className="text-4xl font-extrabold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</p>
           <p className="text-sm text-muted">{t(lang, "speaksFirst")}</p>
           {snap.isHost ? <Btn onClick={props.onBegin}>{t(lang, "startDiscuss")}</Btn> : <p className="text-muted">{t(lang, "waiting")}</p>}
@@ -1039,7 +1018,7 @@ function OnlineScreen(props: {
         <div key="discuss" className="stage-in flex min-h-fit flex-1 flex-col items-center justify-center text-center">
           {firstSeat && (
             <p className="mb-2 flex items-center justify-center gap-2 text-sm">
-              <img src={`${import.meta.env.BASE_URL}splash/ghost.png?v=2`} alt="" className="size-8 object-contain" />
+              <Ghost className="h-10 w-7" />
               <Hoodie color={hoodOf(hoods.get(firstSeat.id) ?? "cyan").hex} eye={hoodOf(hoods.get(firstSeat.id) ?? "cyan").eye} className="h-10 w-7" />
               <span className="font-bold">{firstSeat.id === snap.selfId ? t(lang, "you") : firstSeat.name}</span>
               <span className="text-muted">{t(lang, "speaksFirst")}</span>
@@ -1125,8 +1104,8 @@ function ResultBlock({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <h2 className={`shrink-0 text-center font-extrabold ${compact ? "text-xl" : "text-3xl"} ${crewWins ? "text-good" : "text-danger"}`}>{crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}</h2>
       <RevealLift
+        title={crewWins ? t(lang, "crewWins") : t(lang, "imposterWins")}
         players={players}
         imposters={imposters}
         crewWins={crewWins}
