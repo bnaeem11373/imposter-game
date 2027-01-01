@@ -1,6 +1,6 @@
 import type { CallOption, DataConnection, MediaConnection, Peer } from "peerjs";
 import { setMicLive } from "./ambience";
-import { hoodFrom, outfitFrom, type HoodId, type Look, type OutfitId } from "./hoodies";
+import { assignHoods, hoodFrom, outfitFrom, type HoodId, type Look, type OutfitId } from "./hoodies";
 import { shuffle, tallyVotes } from "./rules";
 import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
 
@@ -395,6 +395,13 @@ export class OnlineRoom {
     else if (this.hostConn?.open) this.hostConn.send({ t: "look", look });
   }
 
+  /** Writes down the color each player has now, so nobody's changes while the game runs. */
+  private lockLooks() {
+    const hoods = assignHoods(this.roster.map((p) => ({ key: p.id, name: p.name, want: p.look.hood })));
+    this.roster = this.roster.map((p) => ({ ...p, look: { ...p.look, hood: hoods.get(p.id) } }));
+    this.broadcastRoster();
+  }
+
   private dress(id: string, look: Look) {
     this.roster = this.roster.map((p) => (p.id === id ? { ...p, look } : p));
     this.broadcastRoster();
@@ -430,6 +437,7 @@ export class OnlineRoom {
     const ids = this.roster.map((p) => p.id);
     const keys = Object.keys(opts.categories).filter((c) => (opts.categories[c]?.length ?? 0) > 0);
     if (ids.length < opts.k + 1 || keys.length === 0) return;
+    this.lockLooks();
     const category = keys[Math.floor(Math.random() * keys.length)]!;
     const words = opts.categories[category]!;
     const imposterIds = shuffle(ids).slice(0, opts.k);
@@ -803,7 +811,9 @@ export class OnlineRoom {
         this.turnAway(from, { t: "full" });
         return;
       }
-      if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name, look: msg.look } : p));
+      // Someone who drops out and comes back during a game keeps the character they started with.
+      const locked = this.phase !== "lobby";
+      if (returning) this.roster = this.roster.map((p) => (p.id === from ? { ...p, name: msg.name, look: locked ? p.look : msg.look } : p));
       else this.roster.push({ id: from, name: msg.name, look: msg.look });
       this.broadcastRoster();
       if (this.phase !== "lobby") this.resendState(from);

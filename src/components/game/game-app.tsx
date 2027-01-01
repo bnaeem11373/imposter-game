@@ -627,10 +627,10 @@ export function GameApp() {
       const player = players.find((item) => item.name === dressing.name);
       return player && { look: player, hood: player.hood, taken: players.filter((item) => item !== player).map((item) => item.hood) };
     }
-    if (snap?.status !== "in-room") return { look: mine, hood: mine.hood ?? "cyan", taken: [] };
-    // The host may start while someone is still dressing.
-    if (snap.phase !== "lobby") return null;
-    const hoods = seatHoods(snap.seats);
+    if (!snap || snap.status === "error") return { look: mine, hood: mine.hood ?? "cyan", taken: [] };
+    // Locked from the moment the host starts until the game is over, and while the connection is out.
+    if (snap.status !== "in-room" || snap.phase !== "lobby") return null;
+    const hoods = seatHoods(snap);
     return { look: mine, hood: hoods.get(snap.selfId) ?? "cyan", taken: snap.seats.filter((seat) => seat.id !== snap.selfId).map((seat) => hoods.get(seat.id) ?? "cyan") };
   })();
 
@@ -912,8 +912,8 @@ function GhostCall({ lang, name, hood, outfit, children }: { lang: Lang; name: s
   );
 }
 
-function seatHoods(seats: Seat[]) {
-  return assignHoods(seats.map((seat) => ({ key: seat.id, name: seat.name, want: seat.want })));
+function seatHoods(snap: RoomSnap) {
+  return assignHoods(snap.seats.map((seat) => ({ key: seat.id, name: seat.name, want: seat.want })), snap.phase !== "lobby");
 }
 
 function LocalScreen({
@@ -1067,7 +1067,7 @@ function OnlineScreen(props: {
   const { lang, snap } = props;
   const me = snap.seats.find((s) => s.id === snap.selfId);
   const faces = assignPortraits(snap.seats.map((seat) => ({ key: seat.id, name: seat.name })));
-  const hoods = seatHoods(snap.seats);
+  const hoods = seatHoods(snap);
   const roleReady = snap.role?.kind === "imposter" || !!snap.role?.word;
   const iAmReady = !!me?.ready;
   const firstSeat = snap.seats.find((seat) => seat.id === snap.firstId);

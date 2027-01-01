@@ -24,6 +24,15 @@ describe("characters", () => {
     assert.equal(new Set(got.values()).size, 4);
   });
 
+  it("keeps every color when someone leaves a running game, even in a room of ten", () => {
+    const before = assignHoods(crew(...Array(10).fill(undefined)));
+    const playing = [...before].map(([key, want], i) => ({ key, name: `Player ${i}`, want }));
+    for (const gone of playing) {
+      const after = assignHoods(playing.filter((player) => player !== gone), true);
+      for (const [key, hood] of after) assert.equal(hood, before.get(key));
+    }
+  });
+
   it("never repeats a color until all eight are worn", () => {
     for (const hood of HOODS) assert.equal(new Set(assignHoods(crew(...Array(8).fill(hood.id))).values()).size, 8);
     assert.equal(assignHoods(crew(...Array(10).fill("red"))).size, 10);

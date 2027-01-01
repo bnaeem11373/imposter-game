@@ -51,13 +51,14 @@ function hashName(name: string) {
 /**
  * Same person keeps the same color on discussion and reveal, on every phone.
  * A color someone asked for goes to whoever is first in the room, then everyone else gets one by name.
+ * During a game the colors are locked: each player keeps theirs, whoever leaves.
  */
-export function assignHoods(players: { key: string; name: string; want?: HoodId }[]): Map<string, HoodId> {
+export function assignHoods(players: { key: string; name: string; want?: HoodId }[], locked = false): Map<string, HoodId> {
   const used = new Set<number>();
   const out = new Map<string, HoodId>();
   for (const player of players) {
     const index = HOODS.findIndex((hood) => hood.id === player.want);
-    if (index < 0 || used.has(index)) continue;
+    if (index < 0 || (used.has(index) && !locked)) continue;
     used.add(index);
     out.set(player.key, HOODS[index]!.id);
   }
