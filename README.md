@@ -21,7 +21,7 @@ npm run dev
 
 Open port 8080.
 
-`npm run build:pages` builds the static site in `dist-pages`. Pushes to `main` publish that build to GitHub Pages.
+`npm run build:pages` builds the static site in `dist-pages`. GitHub Pages serves the files at the top of `main`, so copy `index.html`, `404.html` and the new files in `assets/` there and commit them. Pushing source alone does not change the live game.
 
 ## Accounts
 
