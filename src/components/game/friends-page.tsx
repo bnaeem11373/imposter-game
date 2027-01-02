@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, Copy, Pencil, Shirt, UserPlus, X } from "lucide-react";
 import { Figure, FriendCard, FriendProfile, FriendRow, SendButton, usePicks } from "@/components/game/friends";
 import { hoodOf, type Look } from "@/game/hoodies";
+import { AgreeLine, LegalLinks } from "@/components/game/safety";
 import type { Account, Friend, Profile } from "@/components/game/use-account";
 import { cleanHandle, HANDLE_MAX, isHandle } from "@/game/handle";
 import { t, type Key, type Lang } from "@/game/i18n";
@@ -52,6 +53,7 @@ export function FriendsPage({ lang, account, look, onDress, onPlay, onJoin, onSi
             </div>
             <p className="text-center text-sm leading-relaxed text-fg">{t(lang, "accountWhy")}</p>
             <GoogleButton lang={lang} onSignIn={onSignIn} />
+            <AgreeLine lang={lang} text="agreeSign" />
           </div>
         ) : null}
         {status === "stuck" ? (
@@ -84,6 +86,11 @@ export function FriendsPage({ lang, account, look, onDress, onPlay, onJoin, onSi
             <FriendProfile key={shown.handle} lang={lang} friend={shown} busy={busy} onInvite={() => onPlay([shown.handle])} onRemove={async () => {
               setBusy(true);
               await account.removeFriend(shown.handle);
+              setBusy(false);
+              setOpen(null);
+            }} onBlock={async () => {
+              setBusy(true);
+              await account.block(shown.handle, true);
               setBusy(false);
               setOpen(null);
             }} />
@@ -271,7 +278,18 @@ function Friends({ lang, account, profile, look, onDress, onEdit, onOpen, onPlay
             ))}
           </List>
         ) : null}
+        {account.blocked.length > 0 ? (
+          <List title={t(lang, "blockedList")}>
+            {account.blocked.map((player) => (
+              <li key={player.handle} className="flex min-h-12 items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate"><bdi className="font-semibold">{player.name}</bdi> <span dir="ltr" className="text-muted">@{player.handle}</span></span>
+                <button type="button" disabled={busy} aria-label={`${t(lang, "unblock")} @${player.handle}`} className="min-h-10 px-2 text-sm text-muted" onClick={() => void account.block(player.handle, false)}>{t(lang, "unblock")}</button>
+              </li>
+            ))}
+          </List>
+        ) : null}
         <button type="button" className="min-h-11 self-center px-4 text-sm text-muted" onClick={() => void account.signOut()}>{t(lang, "signOut")}</button>
+        <LegalLinks lang={lang} />
       </div>
       {pals.length > 0 ? <div className="shrink-0 pt-2"><SendButton lang={lang} count={picked.length} onSend={() => onPlay(picked)} /></div> : null}
     </>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Plus, Send, Share2, X } from "lucide-react";
 import { Hoodie } from "@/components/game/hoodie";
+import { ReportForm } from "@/components/game/safety";
 import type { Account, Friend } from "@/components/game/use-account";
 import { returnAddress } from "@/game/account";
 import { play } from "@/game/ambience";
@@ -75,8 +76,8 @@ export function SendButton({ lang, count, busy, onSend }: { lang: Lang; count: n
   );
 }
 
-export function FriendProfile({ lang, friend, busy, onInvite, onRemove }: { lang: Lang; friend: Friend; busy: boolean; onInvite: () => void; onRemove: () => void }) {
-  const [sure, setSure] = useState(false);
+export function FriendProfile({ lang, friend, busy, onInvite, onRemove, onBlock }: { lang: Lang; friend: Friend; busy: boolean; onInvite: () => void; onRemove: () => void; onBlock: () => void }) {
+  const [sure, setSure] = useState<"remove" | "block" | null>(null);
   const isFriend = friend.state === "friend";
   return (
     <div className="flex flex-col gap-3">
@@ -89,9 +90,14 @@ export function FriendProfile({ lang, friend, busy, onInvite, onRemove }: { lang
         <p className="mt-1 text-xs text-muted">{outfitName(lang, friend.look?.outfit ?? "hoodie")}</p>
       </div>
       {isFriend ? <button type="button" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-card bg-primary px-4 text-base font-semibold text-bg disabled:opacity-40" onClick={onInvite}><Send className="size-4 rtl:-scale-x-100" />{t(lang, "invitePlay")}</button> : null}
-      <button type="button" disabled={busy} className={`min-h-12 w-full rounded-card border px-4 text-sm font-semibold text-danger disabled:opacity-40 ${sure ? "border-danger" : "border-line"}`} onClick={() => (sure ? onRemove() : setSure(true))}>
-        {sure ? t(lang, "removeSure") : t(lang, isFriend ? "removeFriend" : friend.state === "waiting" ? "cancelRequest" : "decline")}
+      <button type="button" disabled={busy} className={`min-h-12 w-full rounded-card border px-4 text-sm font-semibold text-danger disabled:opacity-40 ${sure === "remove" ? "border-danger" : "border-line"}`} onClick={() => (sure === "remove" ? onRemove() : setSure("remove"))}>
+        {sure === "remove" ? t(lang, "removeSure") : t(lang, isFriend ? "removeFriend" : friend.state === "waiting" ? "cancelRequest" : "decline")}
       </button>
+      <ReportForm lang={lang} who={{ name: friend.name, handle: friend.handle }} />
+      <button type="button" disabled={busy} className={`min-h-12 w-full rounded-card border px-4 text-sm font-semibold text-danger disabled:opacity-40 ${sure === "block" ? "border-danger" : "border-line"}`} onClick={() => (sure === "block" ? onBlock() : setSure("block"))}>
+        {t(lang, sure === "block" ? "removeSure" : "block")}
+      </button>
+      <p className="-mt-1 text-center text-xs text-muted">{t(lang, "blockFriendWhat")}</p>
     </div>
   );
 }

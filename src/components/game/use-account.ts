@@ -4,6 +4,7 @@ import { clearReturn, getClient, hasSavedSession, isReturning, returnAddress } f
 import { hoodFrom, outfitFrom, type Look } from "@/game/hoodies";
 import type { Key } from "@/game/i18n";
 import { cleanName } from "@/game/online-room";
+import { cleanWords, isBad } from "@/game/words";
 
 /** out: not signed in. fresh: signed in with Google, no Imposter account yet. stuck: could not be loaded. */
 export type AccountStatus = "loading" | "out" | "fresh" | "ready" | "stuck";
@@ -14,12 +15,12 @@ export type OwnProfile = Profile & { look: Look | null };
 export type Friend = OwnProfile & { state: "friend" | "asked_me" | "waiting"; room: string | null };
 
 const COLUMNS = "handle, name, outfit, hood";
-const FRIEND_ERRORS: Record<string, Key> = { not_found: "friendNotFound", own_handle: "friendSelf", too_many: "friendTooMany" };
+const FRIEND_ERRORS: Record<string, Key> = { not_found: "friendNotFound", own_handle: "friendSelf", too_many: "friendTooMany", you_blocked: "friendBlocked" };
 
 type Row = Profile & { outfit?: string | null; hood?: string | null };
 
 function profileFrom({ handle, name, outfit, hood }: Row): OwnProfile {
-  return { handle, name, look: outfit ? { outfit: outfitFrom(outfit), hood: hoodFrom(hood) } : null };
+  return { handle, name: cleanWords(name), look: outfit ? { outfit: outfitFrom(outfit), hood: hoodFrom(hood) } : null };
 }
 
 /** Requests still waiting for an answer, so a yes can be noticed later. */
@@ -54,6 +55,7 @@ export function useAccount() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
+  const [blocked, setBlocked] = useState<Profile[]>([]);
   const [accepted, setAccepted] = useState<string[]>([]);
   const [returned, setReturned] = useState(false);
   const [error, setError] = useState<Key | null>(null);
@@ -63,6 +65,7 @@ export function useAccount() {
     setUser(null);
     setProfile(null);
     setFriends([]);
+    setBlocked([]);
     setAccepted([]);
     localStorage.removeItem(ASKED_KEY);
     setStatus("out");
@@ -81,8 +84,10 @@ export function useAccount() {
   const loadFriends = useCallback(async () => {
     try {
       const sb = await getClient();
-      const list = await sb.rpc("imposter_friend_list");
+      const [list, shut] = await Promise.all([sb.rpc("imposter_friend_list"), sb.rpc("imposter_blocked")]);
       if (list.error) throw list.error;
+      if (shut.error) throw shut.error;
+      setBlocked(((shut.data ?? []) as Profile[]).map(({ handle, name }) => ({ handle, name: cleanWords(name) })));
       const next = ((list.data ?? []) as (Row & Pick<Friend, "state"> & { room?: string | null })[])
         .map((row): Friend => ({ ...profileFrom(row), state: row.state, room: row.room ?? null }));
       const asked = askedBefore();
@@ -198,6 +203,10 @@ export function useAccount() {
     try {
       const sb = await getClient();
       const clean = { handle: next.handle, name: cleanName(next.name) };
+      if (isBad(clean.handle) || cleanWords(clean.name) !== clean.name) {
+        setError("rudeName");
+        return false;
+      }
       const table = sb.from("imposter_profiles");
       const row = await (profile
         ? table.update(clean).eq("user_id", userId)
@@ -290,6 +299,19 @@ export function useAccount() {
     }
   }, []);
 
+  /** Ends the friendship too. They can't add or invite you until it is undone. */
+  const block = useCallback(async (handle: string, on: boolean) => {
+    setError(null);
+    try {
+      const sb = await getClient();
+      const answer = await sb.rpc(on ? "imposter_block" : "imposter_unblock", { friend_handle: handle });
+      if (answer.error) throw answer.error;
+      await loadFriends();
+    } catch {
+      setError("friendFailed");
+    }
+  }, [loadFriends]);
+
   /** Sends friends the way into a room. They see it in the game for 15 minutes. */
   const invite = useCallback(async (handles: string[], code: string): Promise<boolean> => {
     setError(null);
@@ -321,12 +343,12 @@ export function useAccount() {
   const sawAccepted = useCallback(() => setAccepted([]), []);
 
   return useMemo(() => ({
-    status, profile, friends, accepted, returned, error,
+    status, profile, friends, blocked, accepted, returned, error,
     email: user?.email ?? "",
     suggestedName: firstName(user),
-    signIn, signOut, retry: load, save, saveLook, isFree, remove, addFriend, removeFriend, refresh: loadFriends,
+    signIn, signOut, retry: load, save, saveLook, isFree, remove, addFriend, removeFriend, block, refresh: loadFriends,
     invite, closeInvite, endInvites, sawAccepted, clearError,
-  }), [status, profile, friends, accepted, returned, error, user, signIn, signOut, load, save, saveLook, isFree, remove, addFriend, removeFriend, loadFriends, invite, closeInvite, endInvites, sawAccepted, clearError]);
+  }), [status, profile, friends, blocked, accepted, returned, error, user, signIn, signOut, load, save, saveLook, isFree, remove, addFriend, removeFriend, block, loadFriends, invite, closeInvite, endInvites, sawAccepted, clearError]);
 }
 
 export type Account = ReturnType<typeof useAccount>;

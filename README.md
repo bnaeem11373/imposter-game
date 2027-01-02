@@ -34,6 +34,7 @@ Accounts live in the same Supabase project as Safarpolis and Saap Seedhi, so one
 - Deleting an Imposter account deletes only its `imposter_profiles` row (friend links go with it). Never delete the login from here: the database does that when the last of the three accounts is gone (`server/supabase/migrations/0005_separate_accounts.sql` in the `wayfarer` repository).
 - Sign out with `scope: "local"`, or the player is signed out of the other games too.
 - If the login is ever deleted another way, the Imposter account is kept and comes back when the same Google account signs in.
+- Privacy: `public/privacy.html`, `terms.html` and `support.html` say what the game does, and `STORE-LISTING.md` has the same answers for the App Store and Google Play. If the game starts to store or send something new, change all of them. Reports go to `safety_reports` (`0006_safety.sql` in the `wayfarer` repository). Fonts are served from here, so phones contact no font service.
 
 ## Sound
 

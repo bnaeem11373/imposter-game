@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /* Both values are public by design. The row rules in the database are what keep accounts private. */
-const SERVER = "https://vavwajjxpbzyxcwhhair.supabase.co";
-const PUBLIC_KEY = "sb_publishable_gXXBw9r4Mykffk2XY3s2UA_KFNm3Km9";
+export const SERVER = "https://vavwajjxpbzyxcwhhair.supabase.co";
+export const PUBLIC_KEY = "sb_publishable_gXXBw9r4Mykffk2XY3s2UA_KFNm3Km9";
 
 /**
  * Safarpolis and Saap Seedhi use the same login server and the same web address, so all three can see

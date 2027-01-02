@@ -3,11 +3,12 @@ import { setMicLive } from "./ambience";
 import { assignHoods, hoodFrom, outfitFrom, type HoodId, type Look, type OutfitId } from "./hoodies";
 import { shuffle, tallyVotes } from "./rules";
 import { MAX_PLAYERS, mediaBudget, shouldOffer } from "./mesh";
+import { cleanWords } from "./words";
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 export type Phase = "lobby" | "roles" | "discuss" | "vote" | "results";
-export type RoomError = "room" | "join" | "media" | "host" | "full" | "busy" | "left" | null;
+export type RoomError = "room" | "join" | "media" | "host" | "full" | "busy" | "left" | "out" | null;
 
 export type Seat = {
   id: string;
@@ -60,7 +61,7 @@ type Person = { id: string; name: string; look: Look };
 
 /* Phones on an older version leave the look out, and skip the messages they do not know. */
 type Wire =
-  | { t: "hello"; name: string; look: Look }
+  | { t: "hello"; name: string; look: Look; phone?: string }
   | { t: "look"; look: Look }
   | { t: "roster"; players: Person[] }
   | { t: "role"; kind: "imposter" | "crew"; category: string; k: 1 | 2; round?: number; again?: boolean }
@@ -87,10 +88,27 @@ type Wire =
   | { t: "reveal-word"; word: string }
   | { t: "media"; id: string; cam: boolean; mic: boolean }
   | { t: "full" }
+  /** The host took you out of the room. */
+  | { t: "out" }
   | { t: "busy" };
 
 export function cleanName(raw: string): string {
   return raw.replace(/[<>\u0000-\u001F]/g, "").trim().slice(0, 20);
+}
+
+const PHONE_KEY = "imposterPhone";
+
+/** A random number this phone gives itself. Only the host gets it, so that someone they removed stays out. */
+function phoneMark(): string {
+  try {
+    const saved = localStorage.getItem(PHONE_KEY);
+    if (saved) return saved;
+    const made = [...crypto.getRandomValues(new Uint8Array(8))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(PHONE_KEY, made);
+    return made;
+  } catch {
+    return "";
+  }
 }
 
 export function roomCodeFrom(raw: string): string {
@@ -132,7 +150,7 @@ function people(v: unknown): { id: string; name: string }[] | null {
   for (const item of v) {
     const row = rec(item);
     if (!row || typeof row.id !== "string" || typeof row.name !== "string") return null;
-    out.push({ id: row.id, name: cleanName(row.name) || "Player" });
+    out.push({ id: row.id, name: cleanWords(cleanName(row.name)) || "Player" });
   }
   return out;
 }
@@ -142,7 +160,7 @@ function parseWire(raw: unknown): Wire | null {
   if (!m || typeof m.t !== "string") return null;
   switch (m.t) {
     case "hello":
-      return typeof m.name === "string" ? { t: "hello", name: cleanName(m.name) || "Player", look: lookOf(m.look) } : null;
+      return typeof m.name === "string" ? { t: "hello", name: cleanWords(cleanName(m.name)) || "Player", look: lookOf(m.look), phone: typeof m.phone === "string" ? m.phone.slice(0, 32) : undefined } : null;
     case "look":
       return { t: "look", look: lookOf(m.look) };
     case "roster": {
@@ -204,7 +222,7 @@ function parseWire(raw: unknown): Wire | null {
       for (const item of m.tally) {
         const row = rec(item);
         if (!row || typeof row.id !== "string" || typeof row.name !== "string" || typeof row.votes !== "number") return null;
-        tally.push({ id: row.id, name: row.name, votes: row.votes });
+        tally.push({ id: row.id, name: cleanWords(cleanName(row.name)), votes: row.votes });
       }
       return { t: "results", crewWins: m.crewWins, inconclusive: m.inconclusive, imposters, tally, accused, category: m.category };
     }
@@ -217,6 +235,8 @@ function parseWire(raw: unknown): Wire | null {
       return { t: "media", id: m.id, cam: m.cam, mic: m.mic };
     case "full":
       return { t: "full" };
+    case "out":
+      return { t: "out" };
     case "busy":
       return { t: "busy" };
     default:
@@ -272,6 +292,9 @@ export class OnlineRoom {
   private lastCall = new Map<string, string>();
   private look: Look = { outfit: "hoodie" };
   private roster: Person[] = [];
+  /** Host only: the phone each guest plays on, and the guests and phones that were removed. */
+  private phones = new Map<string, string>();
+  private barred = new Set<string>();
   private flags = new Map<string, { cam: boolean; mic: boolean }>();
   private remotes = new Map<string, MediaStream>();
   private readyIds = new Set<string>();
@@ -330,7 +353,7 @@ export class OnlineRoom {
 
   async create(name: string, look: Look) {
     this.look = look;
-    this.name = cleanName(name) || "Host";
+    this.name = cleanWords(cleanName(name)) || "Host";
     this.isHost = true;
     this.attempt = 0;
     this.keepCode = false;
@@ -342,7 +365,7 @@ export class OnlineRoom {
 
   async join(name: string, code: string, look: Look) {
     this.look = look;
-    this.name = cleanName(name) || "Player";
+    this.name = cleanWords(cleanName(name)) || "Player";
     this.code = roomCodeFrom(code);
     this.isHost = false;
     this.keepCode = false;
@@ -405,6 +428,17 @@ export class OnlineRoom {
   private dress(id: string, look: Look) {
     this.roster = this.roster.map((p) => (p.id === id ? { ...p, look } : p));
     this.broadcastRoster();
+  }
+
+  /** The host takes a player out. They can't come back to this room on the same phone. */
+  kick(id: string) {
+    if (!this.isHost || id === this.selfId) return;
+    this.barred.add(id);
+    const phone = this.phones.get(id);
+    if (phone) this.barred.add(phone);
+    this.cancelDrop(id);
+    this.turnAway(id, { t: "out" });
+    this.removePlayer(id);
   }
 
   leave() {
@@ -690,7 +724,7 @@ export class OnlineRoom {
     this.hostId = this.code;
     old?.close();
     this.bindData(conn, true);
-    conn.on("open", () => conn.send({ t: "hello", name: this.name, look: this.look }));
+    conn.on("open", () => conn.send({ t: "hello", name: this.name, look: this.look, phone: phoneMark() }));
   }
 
   private onPeerError(type: string, peer: Peer) {
@@ -801,6 +835,11 @@ export class OnlineRoom {
     const msg = parseWire(raw);
     if (!msg || this.dead()) return;
     if (msg.t === "hello" && this.isHost) {
+      if (this.barred.has(from) || (msg.phone && this.barred.has(msg.phone))) {
+        this.turnAway(from, { t: "out" });
+        return;
+      }
+      if (msg.phone) this.phones.set(from, msg.phone);
       this.cancelDrop(from);
       const returning = this.roster.some((p) => p.id === from);
       if (!returning && this.phase !== "lobby") {
@@ -836,6 +875,10 @@ export class OnlineRoom {
     }
     if (msg.t === "full") return this.fail("full");
     if (msg.t === "busy") return this.fail("busy");
+    if (msg.t === "out") {
+      if (from === this.hostId) this.fail("out");
+      return;
+    }
     if (msg.t === "roster") {
       this.clearConnectTimer();
       this.clearHostGone();

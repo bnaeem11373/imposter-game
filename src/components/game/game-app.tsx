@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { BookOpen, Check, Copy, LogOut, Mic, MicOff, Moon, Music, Plus, Settings, Share, Shirt, Sun, UserPlus, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, Check, Copy, Ellipsis, LogOut, Mic, MicOff, Moon, Music, Plus, Settings, Share, Shirt, Sun, UserPlus, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
@@ -13,6 +13,7 @@ import { useAccount, type Friend } from "@/components/game/use-account";
 import { cleanName, OnlineRoom, type RoomSnap, type Seat } from "@/game/online-room";
 import { HomeGuide, isIphone } from "@/components/game/home-guide";
 import { FriendNews, InviteSheet } from "@/components/game/friends";
+import { AgreeLine, LegalLinks, PlayerSheet, withoutBlocked } from "@/components/game/safety";
 import { Hoodie } from "@/components/game/hoodie";
 import { Ghost } from "@/components/game/ghost";
 import { GhostCircle } from "@/components/game/ghost-circle";
@@ -125,6 +126,7 @@ function useOnline() {
     skip: () => ref.current?.skipToVote(),
     vote: (picks: string[]) => ref.current?.castVote(picks),
     again: () => ref.current?.playAgain(),
+    kick: (id: string) => ref.current?.kick(id),
   };
 }
 
@@ -194,6 +196,7 @@ function errText(lang: Lang, code: RoomSnap["error"]) {
   if (code === "host") return t(lang, "hostLeft");
   if (code === "full") return t(lang, "roomFull");
   if (code === "busy") return t(lang, "gameBusy");
+  if (code === "out") return t(lang, "kicked");
   if (code === "left") return t(lang, "someoneLeft");
   if (code === "room") return t(lang, "roomFail");
   return "";
@@ -254,7 +257,7 @@ function VoiceMeter({ stream, on }: { stream: MediaStream | null; on: boolean })
   );
 }
 
-function Tile({ seat, self, youLabel, hood, delay = 0, compact = false, dressLabel, onDress }: { seat: Seat; self: boolean; youLabel: string; hood: HoodId; delay?: number; compact?: boolean; dressLabel: string; onDress?: () => void }) {
+function Tile({ seat, self, youLabel, hood, delay = 0, compact = false, quiet = false, dressLabel, onDress, aboutLabel, aboutIcon, onAbout }: { seat: Seat; self: boolean; youLabel: string; hood: HoodId; delay?: number; compact?: boolean; quiet?: boolean; dressLabel: string; onDress?: () => void; aboutLabel: string; aboutIcon: boolean; onAbout?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const paint = hoodOf(hood);
@@ -277,7 +280,7 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false, dressLab
   return (
     <div className={`tile-in relative overflow-hidden rounded-card border border-line bg-bg ${compact ? "h-12" : "aspect-square [@media(max-height:700px)]:aspect-[3/2]"}`} style={{ animationDelay: `${delay * 60}ms` }}>
       <video ref={videoRef} autoPlay playsInline muted className={show ? `size-full object-cover ${self ? "-scale-x-100" : ""}` : "absolute h-px w-px opacity-0"} />
-      <audio ref={audioRef} autoPlay playsInline />
+      <audio ref={audioRef} autoPlay playsInline muted={quiet} />
       {!show && (
         <span className={`flex size-full bg-[#05080e] ${compact ? "items-start justify-end pt-0.5" : "items-end justify-center pb-3"}`}>
           <Hoodie color={paint.hex} eye={paint.eye} outfit={seat.outfit} className={compact ? "h-20 shrink-0" : "h-[78%]"} />
@@ -287,6 +290,11 @@ function Tile({ seat, self, youLabel, hood, delay = 0, compact = false, dressLab
       {seat.ready && <span className="ready-dot absolute right-1.5 top-1.5 size-3 rounded-full bg-good" />}
       {seat.mic && <Mic className="absolute left-1.5 top-1.5 size-3.5 text-primary" aria-label={youLabel} />}
       <VoiceMeter stream={seat.stream} on={seat.mic} />
+      {onAbout && (
+        <button type="button" aria-label={aboutLabel} onClick={onAbout} className="absolute inset-0 flex items-end justify-end p-1">
+          {quiet ? <VolumeX className="size-4 text-danger" /> : aboutIcon ? <Ellipsis className="size-5 text-fg" /> : null}
+        </button>
+      )}
       {onDress && (
         <button type="button" aria-label={dressLabel} onClick={onDress} className={`absolute inset-0 flex items-start p-1 ${compact ? "justify-start ps-6" : "justify-end"}`}>
           <span className={`grid place-items-center rounded-full border border-line bg-bg text-primary ${compact ? "size-6" : "size-8"}`}><Shirt className={compact ? "size-3" : "size-4"} /></span>
@@ -318,7 +326,13 @@ function TallyList({ rows, accused, faces }: { rows: { name: string; votes: numb
   );
 }
 
+const flipIn = (id: string) => (list: string[]) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+
 export function GameApp() {
+  /** Players in the room this phone does not hear, or does not want to see at all, and the one whose sheet is open. */
+  const [muted, setMuted] = useState<string[]>([]);
+  const [blocked, setBlocked] = useState<string[]>([]);
+  const [about, setAbout] = useState<string | null>(null);
   const [lang, setLang] = useState<Lang>("en");
   const [dim, setDim] = useState(false);
   const [splash, setSplash] = useState(true);
@@ -830,7 +844,8 @@ export function GameApp() {
           ) : mode === "friends" ? (
             <FriendsPage lang={lang} account={account} look={mine} onDress={() => setDressing("me")} onPlay={playWith} onJoin={joinFriend} onSignIn={signIn} />
           ) : (
-            <section className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden">
+            <section className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]">
+              <div className="my-auto flex flex-col gap-3 py-2">
               {snap?.status === "error" && <p className="text-center text-sm text-danger">{errText(lang, snap.error)}</p>}
               {snap?.error === "media" && <p className="text-center text-sm text-danger">{t(lang, "mediaDenied")}</p>}
               <label className="sr-only" htmlFor="name">{t(lang, "yourName")}</label>
@@ -847,12 +862,14 @@ export function GameApp() {
               <label className="sr-only" htmlFor="code">{t(lang, "roomCode")}</label>
               <input id="code" value={code} maxLength={4} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code); } }} placeholder={t(lang, "roomCode")} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" className="min-h-11 rounded-card border border-line bg-bg px-3 text-center text-base tracking-[0.3em] outline-none focus:border-primary" />
               <Btn tone="surface" onClick={() => online.join(remember(name) || (lang === "ar" ? "لاعب" : lang === "ur" ? "کھلاڑی" : "Player"), code)}>{t(lang, "joinRoom")}</Btn>
+              </div>
             </section>
           )}
 
           <div hidden={mode === "friends"} className={mode === "friends" ? undefined : "flex shrink-0 flex-col gap-2 pt-2"}>
+            {mode === "online" ? <AgreeLine lang={lang} text="agreePlay" /> : null}
             <Btn tone="ghost" onClick={() => setRulesOpen(true)}><span className="inline-flex items-center gap-2"><BookOpen className="size-4" />{t(lang, "howToPlay")}</span></Btn>
-            {!installed && <Btn tone="ghost" onClick={() => setGuide("steps")}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn>}
+            {!installed && <div className={mode === "online" ? "grid [@media(max-height:700px)]:hidden" : "grid"}><Btn tone="ghost" onClick={() => setGuide("steps")}><span className="inline-flex items-center gap-2"><Share className="size-4" />{t(lang, "addHome")}</span></Btn></div>}
           </div>
         </div>
       )}
@@ -862,7 +879,9 @@ export function GameApp() {
       {snap && snap.status !== "error" && (
         <OnlineScreen
           lang={lang}
-          snap={snap}
+          snap={withoutBlocked(snap, blocked, t(lang, "blockedPlayer"))}
+          muted={muted}
+          onAbout={setAbout}
           onDress={() => setDressing("me")}
           left={left}
           hideRole={hideRole}
@@ -886,6 +905,20 @@ export function GameApp() {
           onVote={() => online.vote(livePicks)}
           onAgain={online.again}
           onHide={() => setHideRole((v) => !v)}
+        />
+      )}
+
+      {about && snap?.status === "in-room" && snap.seats.some((seat) => seat.id === about) && (
+        <PlayerSheet
+          lang={lang}
+          name={snap.seats.find((seat) => seat.id === about)?.name ?? ""}
+          room={snap.code}
+          muted={muted.includes(about)}
+          blocked={blocked.includes(about)}
+          onMute={() => setMuted(flipIn(about))}
+          onBlock={() => setBlocked(flipIn(about))}
+          onKick={snap.isHost ? () => { online.kick(about); setAbout(null); } : undefined}
+          onClose={() => setAbout(null)}
         />
       )}
 
@@ -983,6 +1016,7 @@ export function GameApp() {
               </label>
             )}
             <Btn onClick={() => setSettingsOpen(false)}>{t(lang, "gotIt")}</Btn>
+            <div className="mt-4"><LegalLinks lang={lang} /></div>
           </div>
         </div>
       )}
@@ -1181,6 +1215,8 @@ function OnlineScreen(props: {
   snap: RoomSnap;
   left: number;
   hideRole: boolean;
+  muted: string[];
+  onAbout: (id: string) => void;
   picks: string[];
   setPicks: (next: string[]) => void;
   copied: boolean;
@@ -1235,7 +1271,7 @@ function OnlineScreen(props: {
         style={pack ? { gridTemplateColumns: `repeat(${Math.max(snap.seats.length, 1)}, minmax(0, 1fr))` } : undefined}
       >
         {snap.seats.map((seat, index) => (
-          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} dressLabel={t(lang, "character")} onDress={seat.id === snap.selfId && snap.phase === "lobby" && snap.status === "in-room" ? props.onDress : undefined} />
+          <Tile key={seat.id} seat={seat} self={seat.id === snap.selfId} youLabel={t(lang, "you")} hood={hoods.get(seat.id) ?? "cyan"} delay={index} compact={tight || snap.seats.length >= 7} dressLabel={t(lang, "character")} onDress={seat.id === snap.selfId && snap.phase === "lobby" && snap.status === "in-room" ? props.onDress : undefined} quiet={props.muted.includes(seat.id)} aboutLabel={`${t(lang, "aboutPlayer")}: ${seat.name}`} aboutIcon={!pack} onAbout={seat.id === snap.selfId ? undefined : () => props.onAbout(seat.id)} />
         ))}
       </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { AgreeLine } from "@/components/game/safety";
 import { EllipsisVertical, Plus, Share, SquarePlus, X } from "lucide-react";
 import { GoogleButton } from "@/components/game/friends-page";
 import { Hoodie } from "@/components/game/hoodie";
@@ -100,7 +101,7 @@ export function HomeGuide({ lang, steps, signedIn, onAdd, onSignIn, onClose }: {
             </p>
           </div>
         )}
-        {!signedIn && !later ? <div className="mt-3"><GoogleButton lang={lang} onSignIn={onSignIn} /></div> : null}
+        {!signedIn && !later ? <div className="mt-3 flex flex-col gap-2"><GoogleButton lang={lang} onSignIn={onSignIn} /><AgreeLine lang={lang} text="agreeSign" /></div> : null}
         <button type="button" className={`mt-3 min-h-12 w-full rounded-card px-4 text-base font-semibold active:scale-95 ${later || (signedIn && !onAdd) ? "bg-primary text-bg" : "border border-line text-fg"}`} onClick={onClose}>{t(lang, steps ? "gotIt" : "notNow")}</button>
       </div>
     </div>
