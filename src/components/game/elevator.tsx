@@ -60,6 +60,10 @@ function FloorReel({ floor, rolling }: { floor: number; rolling: boolean }) {
   );
 }
 
+/** Long words are set smaller, so the card never pushes the button off a small phone. */
+const wordFit = (word: string | null | undefined) =>
+  word && (word.length > 13 || word.split(" ").some((part) => part.length > 11)) ? "secret-long" : "";
+
 export function Elevator({
   lang,
   players,
@@ -155,7 +159,7 @@ export function Elevator({
         <div className="mt-3 text-center">
           <p dir="auto" className="mb-2 text-sm font-bold">{active}</p>
           <SmokeCard>
-            <p dir="auto" className="secret-word">{imposter ? (lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")) : word}</p>
+            <p dir="auto" className={`secret-word ${imposter ? "" : wordFit(word)}`}>{imposter ? (lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")) : word}</p>
             <p className="mt-2 text-sm text-muted">{imposter ? `${t(lang, "categoryLabel")}: ${category}` : category}</p>
           </SmokeCard>
           <p className="mt-2 text-sm text-muted">{t(lang, "quiet")}</p>
@@ -324,7 +328,7 @@ export function RevealLift({
       <div className={`${compact ? "mt-2" : "mt-3"} text-center ${open ? "" : "invisible"}`}>
         <div className={`${open ? "role-flip" : ""} rounded-card border bg-surface text-center ${crewWins ? "border-good" : "border-danger"} ${compact ? "px-3 py-2" : "px-4 py-4"}`}>
           {compact ? null : <p className="track-label text-xs text-muted">{wordLabel}</p>}
-          <p dir="auto" className="secret-word mt-1">{word}</p>
+          <p dir="auto" className={`secret-word mt-1 ${wordFit(word)}`}>{word}</p>
           <p className={`${compact ? "" : "mt-2"} text-sm text-primary`}>{category}</p>
         </div>
         {children ? <div className={compact ? "mt-2" : "mt-3"}>{children}</div> : null}
@@ -380,7 +384,7 @@ export function RoleLift({
       <div className={`mt-2 text-center ${open ? "" : "invisible"}`}>
         {open ? (
           <SmokeCard key={known ? "known" : "wait"} hold={!known} compact>
-            <p dir="auto" className="secret-word">{imposter ? (lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")) : (word ?? "…")}</p>
+            <p dir="auto" className={`secret-word ${imposter ? "" : wordFit(word)}`}>{imposter ? (lang === "en" ? t(lang, "imposter").toUpperCase() : t(lang, "imposter")) : (word ?? "…")}</p>
             <p className="text-xs text-muted">{imposter ? `${t(lang, "categoryLabel")}: ${category}` : category}</p>
           </SmokeCard>
         ) : (

@@ -600,6 +600,7 @@ html[lang="ar"] .look-kicker {
   line-height: 1.15;
   text-shadow: 0 0 22px color-mix(in srgb, var(--color-primary) 45%, transparent);
 }
+.secret-long { font-size: clamp(1.5rem, 7.6vw, 2.5rem); }
 .secret-hot {
   text-shadow: 0 0 28px color-mix(in srgb, var(--color-danger) 65%, transparent);
 }
@@ -944,6 +945,14 @@ html[lang="ar"] .secret-word {
   font-size: clamp(2rem, 9vw, 2.7rem);
   line-height: 2.45;
   padding-block: 0.35rem;
+}
+@media (max-height: 600px) {
+  html[lang="ur"] .secret-word,
+  html[lang="ar"] .secret-word { line-height: 1.95; padding-block: 0; }
+}
+html[lang="ur"] .secret-long,
+html[lang="ar"] .secret-long {
+  font-size: clamp(1.45rem, 7vw, 2.1rem);
 }
 html[lang="ur"] .reveal-title,
 html[lang="ar"] .reveal-title,

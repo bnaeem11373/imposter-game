@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { BookOpen, Check, Copy, Ellipsis, LogOut, Mic, MicOff, Moon, Music, Plus, Settings, Share, Shirt, Sun, UserPlus, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { imposterLabel, t, WORDS, type Lang } from "@/game/i18n";
+import { freshWords, keepPlayed } from "@/game/fresh";
 import { pickRound } from "@/game/rules";
 import { assignPortraits } from "@/game/portraits";
 import { HOODS, LOCAL_MAX, assignHoods, hoodOf, type HoodId, type Look, type OutfitId } from "@/game/hoodies";
@@ -98,6 +99,11 @@ function useOnline() {
     const mine = snap.seats.find((seat) => seat.id === snap.selfId);
     localStorage.setItem("imposterRoom", JSON.stringify({ name: mine?.name || "Player", code: snap.code, isHost: snap.isHost, selfId: snap.selfId, at: Date.now() }));
   }, [snap]);
+  // An imposter's phone only learns the word, and so only keeps it, once the round is over.
+  const heard = snap?.results?.word ?? snap?.role?.word;
+  useEffect(() => {
+    if (heard) keepPlayed(heard);
+  }, [heard]);
   return {
     snap,
     create: (name: string) => {
@@ -629,8 +635,9 @@ export function GameApp() {
 
   function startLocal() {
     if (!readyLocal) return;
-    const round = pickRound(players.map((player) => player.name), k, map);
+    const round = pickRound(players.map((player) => player.name), k, freshWords(map));
     if (!round) return;
+    keepPlayed(round.word);
     setLocal({
       step: "pass",
       players: players.map((player) => ({ ...player })),
@@ -897,7 +904,7 @@ export function GameApp() {
           onLeave={online.leave}
           onMic={() => online.mic(!snap.micOn)}
           onCam={() => online.cam(!snap.camOn)}
-          onStart={() => { online.start({ k, discussMs: seconds * 1000, categories: map }); }}
+          onStart={() => { online.start({ k, discussMs: seconds * 1000, categories: freshWords(map) }); }}
           onReady={online.ready}
           onForce={online.forceDiscuss}
           onBegin={online.beginTalk}

@@ -36,6 +36,7 @@ Talk it over, listen closely, and vote. Can you find the imposter, or talk your 
 - Online: make a room, share the code, and play with live voice and video
 - Up to 10 players in a room
 - 25 characters to wear
+- 300 secret words in seven categories
 - English, Urdu and Arabic
 - Add friends and invite them to your room
 - Play without an account. No ads, no purchases
